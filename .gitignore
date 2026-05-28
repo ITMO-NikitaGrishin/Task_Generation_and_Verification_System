@@ -34,3 +34,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# python virtual env
+nir.venv/
+.venv/
+
+# старая директория (только артефакты сборки)
+course-db-admin/

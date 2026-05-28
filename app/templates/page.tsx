@@ -1,0 +1,215 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+
+type Row = {
+  id: string;
+  title: string;
+  difficulty: number | null;
+  topic: string | null;
+  max_attempts: number | null;
+  variants_count: number;
+  students_passed: number;
+};
+
+type SortKey =
+  | "title"
+  | "difficulty"
+  | "topic"
+  | "max_attempts"
+  | "variants_count"
+  | "students_passed";
+
+type SortDir = "asc" | "desc";
+
+function sortTemplates(rows: Row[], key: SortKey, dir: SortDir): Row[] {
+  const mul = dir === "asc" ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    let cmp = 0;
+    switch (key) {
+      case "title":
+        cmp = (a.title ?? "").localeCompare(b.title ?? "", "ru", {
+          sensitivity: "base",
+        });
+        break;
+      case "topic":
+        cmp = (a.topic ?? "").localeCompare(b.topic ?? "", "ru", {
+          sensitivity: "base",
+        });
+        break;
+      case "difficulty":
+      case "max_attempts":
+      case "variants_count":
+      case "students_passed": {
+        const na =
+          a[key] === null || a[key] === undefined
+            ? Number.POSITIVE_INFINITY
+            : Number(a[key]);
+        const nb =
+          b[key] === null || b[key] === undefined
+            ? Number.POSITIVE_INFINITY
+            : Number(b[key]);
+        cmp = na - nb;
+        break;
+      }
+      default:
+        cmp = 0;
+    }
+    if (cmp !== 0) return cmp * mul;
+    return Number(a.id) - Number(b.id);
+  });
+}
+
+export default function TemplatesPage() {
+  const router = useRouter();
+  const [rows, setRows] = useState<Row[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [sortKey, setSortKey] = useState<SortKey | null>(null);
+  const [sortDir, setSortDir] = useState<SortDir>("asc");
+
+  const sortedRows = useMemo(() => {
+    if (sortKey === null) return rows;
+    return sortTemplates(rows, sortKey, sortDir);
+  }, [rows, sortKey, sortDir]);
+
+  function toggleSort(key: SortKey) {
+    if (sortKey !== key) {
+      setSortKey(key);
+      setSortDir("asc");
+      return;
+    }
+    if (sortDir === "asc") {
+      setSortDir("desc");
+    } else {
+      setSortKey(null);
+    }
+  }
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/templates");
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        setError((j as { error?: string }).error ?? "Ошибка загрузки");
+        return;
+      }
+      setRows(await res.json());
+    } catch {
+      setError("Сеть недоступна");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  return (
+    <div className="mx-auto max-w-6xl">
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="admin-page-title">Шаблоны заданий</h1>
+          <p className="admin-page-sub">Редактирование шаблонов и просмотр статистики по вариантам</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => router.push("/templates/new")}
+          className="admin-btn-primary shrink-0"
+        >
+          + Создать задание
+        </button>
+      </div>
+
+      {error && (
+        <div className="admin-alert-error mb-5">{error}</div>
+      )}
+
+      <div className="admin-card">
+        <table className="w-full text-left text-sm">
+          <thead className="admin-table-head">
+            <tr>
+              {(
+                [
+                  ["title", "Название"],
+                  ["difficulty", "Сложность"],
+                  ["topic", "Тема"],
+                  ["max_attempts", "Попыток"],
+                  ["variants_count", "Вариантов"],
+                  ["students_passed", "Сдали"],
+                ] as const
+              ).map(([key, label]) => {
+                const active = sortKey !== null && sortKey === key;
+                const titleHint =
+                  sortKey !== key
+                    ? "По возрастанию"
+                    : sortDir === "asc"
+                      ? "По убыванию"
+                      : "Сбросить сортировку";
+                return (
+                  <th key={key} scope="col" className="px-3 py-3 align-bottom first:pl-5 last:pr-5">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort(key)}
+                      title={titleHint}
+                      className={`flex w-full items-center justify-between gap-1 rounded-lg px-2 py-1.5 text-left font-semibold transition-colors ${
+                        active
+                          ? "bg-emerald-50/80 text-emerald-800 ring-1 ring-emerald-600/15"
+                          : "text-slate-600 hover:bg-slate-100/90 hover:text-slate-800"
+                      }`}
+                    >
+                      <span>{label}</span>
+                      <span className="w-4 shrink-0 text-center font-mono text-[11px] normal-case tabular-nums">
+                        {active ? (sortDir === "asc" ? "↑" : "↓") : ""}
+                      </span>
+                    </button>
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr>
+                <td colSpan={6} className="px-5 py-12 text-center text-sm text-slate-500">
+                  Загрузка…
+                </td>
+              </tr>
+            ) : rows.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="px-5 py-12 text-center text-sm text-slate-500">
+                  Пока нет заданий
+                </td>
+              </tr>
+            ) : (
+              sortedRows.map((r) => (
+                <tr
+                  key={r.id}
+                  onClick={() => router.push(`/templates/${r.id}`)}
+                  className="cursor-pointer border-b border-slate-100/90 transition last:border-0 hover:bg-gradient-to-r hover:from-emerald-50/50 hover:to-transparent"
+                >
+                  <td className="px-5 py-3.5 font-medium text-slate-900 first:rounded-bl-2xl">
+                    {r.title}
+                  </td>
+                  <td className="px-4 py-3.5 text-slate-600 tabular-nums">
+                    {r.difficulty ?? "—"}
+                  </td>
+                  <td className="px-4 py-3.5 text-slate-600">{r.topic ?? "—"}</td>
+                  <td className="px-4 py-3.5 text-slate-600 tabular-nums">
+                    {r.max_attempts ?? "—"}
+                  </td>
+                  <td className="px-4 py-3.5 text-slate-600 tabular-nums">{r.variants_count}</td>
+                  <td className="px-5 py-3.5 text-slate-600 tabular-nums">{r.students_passed}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

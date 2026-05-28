@@ -2,26 +2,74 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    @apply scroll-smooth;
+  }
+  body {
+    @apply bg-slate-100/80;
+    font-feature-settings: "rlig" 1, "calt" 1;
   }
 }
 
-body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
+.admin-main {
+  background-color: #f8fafc;
+  background-image:
+    radial-gradient(ellipse 100% 80% at 50% -30%, rgba(16, 185, 129, 0.14), transparent 55%),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.5), transparent 120px),
+    linear-gradient(rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+  background-size:
+    auto,
+    auto,
+    24px 24px,
+    24px 24px;
 }
 
-@layer utilities {
-  .text-balance {
-    text-wrap: balance;
+@layer components {
+  .admin-page-title {
+    @apply text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl;
+  }
+  .admin-page-sub {
+    @apply mt-1 text-sm text-slate-500;
+  }
+  .admin-card {
+    @apply overflow-hidden rounded-2xl border border-slate-200/90 bg-white/95 shadow-sm shadow-slate-900/[0.06] ring-1 ring-slate-900/[0.03] backdrop-blur-sm;
+  }
+  .admin-table-head {
+    @apply border-b border-slate-100 bg-slate-50/95 text-[11px] font-semibold uppercase tracking-wider text-slate-500;
+  }
+  .admin-btn-primary {
+    @apply inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-emerald-600/25 transition hover:from-emerald-500 hover:to-teal-500 hover:shadow-lg active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50;
+  }
+  .admin-btn-ghost {
+    @apply inline-flex items-center justify-center rounded-xl px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900;
+  }
+  .admin-btn-danger {
+    @apply inline-flex items-center justify-center rounded-xl border border-red-200 bg-white px-4 py-2 text-sm font-medium text-red-700 transition hover:bg-red-50;
+  }
+  .admin-alert-error {
+    @apply rounded-xl border border-red-200/90 bg-red-50/95 px-4 py-3 text-sm text-red-900 shadow-sm;
+  }
+  .admin-filter-pill {
+    @apply rounded-full bg-white/90 px-4 py-1.5 text-sm font-medium text-slate-700 shadow-sm ring-1 ring-slate-200/90 transition hover:bg-slate-50 hover:ring-slate-300;
+  }
+  .admin-filter-pill-active {
+    @apply rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-1.5 text-sm font-semibold text-white shadow-md shadow-emerald-600/25 ring-0;
+  }
+  .admin-form-shell {
+    @apply space-y-5 rounded-2xl border border-slate-200/90 bg-white/95 p-6 shadow-sm shadow-slate-900/[0.04] ring-1 ring-slate-900/[0.03] backdrop-blur-sm;
+  }
+  .admin-input {
+    @apply w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 shadow-inner shadow-slate-900/5 outline-none ring-emerald-500/0 transition placeholder:text-slate-400 focus:border-emerald-300 focus:ring-2 focus:ring-emerald-500/25;
+  }
+  .admin-textarea {
+    @apply min-h-[120px] w-full resize-y rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-sm text-slate-900 shadow-inner shadow-slate-900/5 outline-none ring-emerald-500/0 transition placeholder:text-slate-400 focus:border-emerald-300 focus:ring-2 focus:ring-emerald-500/25;
+  }
+  .admin-label {
+    @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600;
+  }
+  .admin-link {
+    @apply font-medium text-emerald-700 underline decoration-emerald-600/30 underline-offset-2 transition hover:text-emerald-800 hover:decoration-emerald-700/50;
   }
 }
