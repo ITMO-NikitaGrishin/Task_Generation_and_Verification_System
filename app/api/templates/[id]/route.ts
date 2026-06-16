@@ -18,6 +18,7 @@ export async function GET(_request: Request, context: Ctx) {
         t.title,
         t.body_template,
         t.solution_template,
+        t.task_type,
         m.difficulty,
         m.topic,
         m.tags,
@@ -41,6 +42,7 @@ type UpdateBody = {
   title?: string;
   body_template?: string;
   solution_template?: string;
+  task_type?: string;
   difficulty?: number;
   topic?: string;
   tags?: string[];
@@ -68,6 +70,7 @@ export async function PUT(request: Request, context: Ctx) {
 
   const bodyTemplate = nullIfEmpty(body.body_template ?? null) ?? "";
   const solutionTemplate = nullIfEmpty(body.solution_template ?? null) ?? "";
+  const taskType = body.task_type === "DDL" ? "DDL" : "DML";
   const difficulty = body.difficulty ?? 1;
   const topic = nullIfEmpty(body.topic ?? null);
   const tags = nullIfEmptyTags(body.tags) ?? [];
@@ -78,9 +81,9 @@ export async function PUT(request: Request, context: Ctx) {
     await client.query("BEGIN");
     const upd = await client.query(
       `UPDATE task_templates
-       SET title = $1, body_template = $2, solution_template = $3
-       WHERE id = $4`,
-      [title, bodyTemplate, solutionTemplate, tid],
+       SET title = $1, body_template = $2, solution_template = $3, task_type = $4
+       WHERE id = $5`,
+      [title, bodyTemplate, solutionTemplate, taskType, tid],
     );
     if (upd.rowCount === 0) {
       await client.query("ROLLBACK");

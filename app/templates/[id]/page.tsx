@@ -9,6 +9,7 @@ type Template = {
   title: string;
   body_template: string;
   solution_template: string;
+  task_type: string;
   difficulty: number | null;
   topic: string | null;
   tags: string[] | null;
@@ -43,6 +44,7 @@ export default function TemplateEditPage() {
   const [title, setTitle] = useState("");
   const [bodyTemplate, setBodyTemplate] = useState("");
   const [solutionTemplate, setSolutionTemplate] = useState("");
+  const [taskType, setTaskType] = useState<"DML" | "DDL">("DML");
   const [difficulty, setDifficulty] = useState(1);
   const [topic, setTopic] = useState("");
   const [tagsInput, setTagsInput] = useState("");
@@ -63,6 +65,7 @@ export default function TemplateEditPage() {
       setTitle(t.title ?? "");
       setBodyTemplate(t.body_template ?? "");
       setSolutionTemplate(t.solution_template ?? "");
+      setTaskType(t.task_type === "DDL" ? "DDL" : "DML");
       setDifficulty(Number(t.difficulty ?? 1));
       setTopic(t.topic ?? "");
       setTagsInput((t.tags ?? []).join(", "));
@@ -81,6 +84,7 @@ export default function TemplateEditPage() {
       setTitle("");
       setBodyTemplate("");
       setSolutionTemplate("");
+      setTaskType("DML");
       setDifficulty(1);
       setTopic("");
       setTagsInput("");
@@ -98,6 +102,7 @@ export default function TemplateEditPage() {
       title,
       body_template: bodyTemplate,
       solution_template: solutionTemplate,
+      task_type: taskType,
       difficulty,
       topic,
       tags: parseTagsInput(tagsInput),
@@ -228,7 +233,19 @@ export default function TemplateEditPage() {
           />
         </label>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-3">
+          <label className="block">
+            <span className="admin-label">Тип задания</span>
+            <select
+              className="admin-input"
+              value={taskType}
+              onChange={(e) => setTaskType(e.target.value as "DML" | "DDL")}
+            >
+              <option value="DML">DML</option>
+              <option value="DDL">DDL</option>
+            </select>
+          </label>
+
           <label className="block">
             <span className="admin-label">Сложность</span>
             <select

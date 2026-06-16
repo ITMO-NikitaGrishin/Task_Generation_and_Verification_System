@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 type Row = {
   id: string;
   title: string;
+  task_type: string;
   difficulty: number | null;
   topic: string | null;
   max_attempts: number | null;
@@ -15,6 +16,7 @@ type Row = {
 
 type SortKey =
   | "title"
+  | "task_type"
   | "difficulty"
   | "topic"
   | "max_attempts"
@@ -32,6 +34,9 @@ function sortTemplates(rows: Row[], key: SortKey, dir: SortDir): Row[] {
         cmp = (a.title ?? "").localeCompare(b.title ?? "", "ru", {
           sensitivity: "base",
         });
+        break;
+      case "task_type":
+        cmp = (a.task_type ?? "").localeCompare(b.task_type ?? "");
         break;
       case "topic":
         cmp = (a.topic ?? "").localeCompare(b.topic ?? "", "ru", {
@@ -136,6 +141,7 @@ export default function TemplatesPage() {
               {(
                 [
                   ["title", "Название"],
+                  ["task_type", "Тип"],
                   ["difficulty", "Сложность"],
                   ["topic", "Тема"],
                   ["max_attempts", "Попыток"],
@@ -175,13 +181,13 @@ export default function TemplatesPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={6} className="px-5 py-12 text-center text-sm text-slate-500">
+                <td colSpan={7} className="px-5 py-12 text-center text-sm text-slate-500">
                   Загрузка…
                 </td>
               </tr>
             ) : rows.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-5 py-12 text-center text-sm text-slate-500">
+                <td colSpan={7} className="px-5 py-12 text-center text-sm text-slate-500">
                   Пока нет заданий
                 </td>
               </tr>
@@ -194,6 +200,11 @@ export default function TemplatesPage() {
                 >
                   <td className="px-5 py-3.5 font-medium text-slate-900 first:rounded-bl-2xl">
                     {r.title}
+                  </td>
+                  <td className="px-4 py-3.5 tabular-nums">
+                    <span className={`inline-block rounded px-1.5 py-0.5 text-xs font-semibold ${r.task_type === "DDL" ? "bg-violet-100 text-violet-700" : "bg-sky-100 text-sky-700"}`}>
+                      {r.task_type}
+                    </span>
                   </td>
                   <td className="px-4 py-3.5 text-slate-600 tabular-nums">
                     {r.difficulty ?? "—"}

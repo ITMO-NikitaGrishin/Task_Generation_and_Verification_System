@@ -7,6 +7,7 @@ export async function GET() {
     const { rows } = await pool.query<{
       id: string;
       title: string;
+      task_type: string;
       difficulty: number | null;
       topic: string | null;
       max_attempts: number | null;
@@ -16,6 +17,7 @@ export async function GET() {
       `SELECT
         t.id,
         t.title,
+        t.task_type,
         m.difficulty,
         m.topic,
         m.max_attempts,
@@ -44,6 +46,7 @@ type CreateBody = {
   title?: string;
   body_template?: string;
   solution_template?: string;
+  task_type?: string;
   difficulty?: number;
   topic?: string;
   tags?: string[];
@@ -65,6 +68,7 @@ export async function POST(request: Request) {
 
   const bodyTemplate = nullIfEmpty(body.body_template ?? null) ?? "";
   const solutionTemplate = nullIfEmpty(body.solution_template ?? null) ?? "";
+  const taskType = body.task_type === "DDL" ? "DDL" : "DML";
   const difficulty = body.difficulty ?? 1;
   const topic = nullIfEmpty(body.topic ?? null);
   const tags = nullIfEmptyTags(body.tags) ?? [];
@@ -76,10 +80,10 @@ export async function POST(request: Request) {
     const {
       rows: [t],
     } = await client.query<{ id: string }>(
-      `INSERT INTO task_templates (title, body_template, solution_template)
-       VALUES ($1, $2, $3)
+      `INSERT INTO task_templates (title, body_template, solution_template, task_type)
+       VALUES ($1, $2, $3, $4)
        RETURNING id`,
-      [title, bodyTemplate, solutionTemplate],
+      [title, bodyTemplate, solutionTemplate, taskType],
     );
     await client.query(
       `INSERT INTO task_template_meta (template_id, difficulty, topic, tags, max_attempts)
