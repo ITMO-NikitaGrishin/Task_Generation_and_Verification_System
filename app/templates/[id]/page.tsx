@@ -40,15 +40,32 @@ export default function TemplateEditPage() {
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!success) return;
+    const t = setTimeout(() => setSuccess(null), 4000);
+    return () => clearTimeout(t);
+  }, [success]);
 
   const [title, setTitle] = useState("");
   const [bodyTemplate, setBodyTemplate] = useState("");
   const [solutionTemplate, setSolutionTemplate] = useState("");
   const [taskType, setTaskType] = useState<"DML" | "DDL">("DML");
   const [difficulty, setDifficulty] = useState(1);
+  const [difficultyOptions, setDifficultyOptions] = useState<number[]>([]);
   const [topic, setTopic] = useState("");
   const [tagsInput, setTagsInput] = useState("");
   const [maxAttempts, setMaxAttempts] = useState(3);
+
+  useEffect(() => {
+    fetch("/api/templates/difficulties")
+      .then((r) => r.json())
+      .then((data) => {
+        if (Array.isArray(data)) setDifficultyOptions(data as number[]);
+      })
+      .catch(() => {});
+  }, []);
 
   const load = useCallback(async () => {
     if (isNew) return;
@@ -142,7 +159,7 @@ export default function TemplateEditPage() {
         );
         return;
       }
-      alert("Сохранено");
+      setSuccess("Сохранено");
     } catch {
       setError("Ошибка сети");
     } finally {
@@ -200,6 +217,9 @@ export default function TemplateEditPage() {
         )}
       </div>
 
+      {success && (
+        <div className="admin-alert-success mb-5">{success}</div>
+      )}
       {error && (
         <div className="admin-alert-error mb-5">{error}</div>
       )}
@@ -253,7 +273,10 @@ export default function TemplateEditPage() {
               value={difficulty}
               onChange={(e) => setDifficulty(Number(e.target.value))}
             >
-              {[1, 2, 3, 4, 5].map((n) => (
+              {(difficultyOptions.includes(difficulty)
+                ? difficultyOptions
+                : [...difficultyOptions, difficulty].sort((a, b) => a - b)
+              ).map((n) => (
                 <option key={n} value={n}>
                   {n}
                 </option>

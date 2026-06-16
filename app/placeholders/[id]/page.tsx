@@ -31,6 +31,13 @@ export default function PlaceholderEditPage() {
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!success) return;
+    const t = setTimeout(() => setSuccess(null), 4000);
+    return () => clearTimeout(t);
+  }, [success]);
 
   const [placeholderName, setPlaceholderName] = useState("");
   const [sourceType, setSourceType] = useState("list");
@@ -125,7 +132,7 @@ export default function PlaceholderEditPage() {
         );
         return;
       }
-      alert("Сохранено");
+      setSuccess("Сохранено");
     } catch {
       setError("Ошибка сети");
     } finally {
@@ -176,6 +183,9 @@ export default function PlaceholderEditPage() {
         </p>
       </div>
 
+      {success && (
+        <div className="admin-alert-success mb-5">{success}</div>
+      )}
       {error && (
         <div className="admin-alert-error mb-5">{error}</div>
       )}

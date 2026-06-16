@@ -51,6 +51,9 @@
   .admin-alert-error {
     @apply rounded-xl border border-red-200/90 bg-red-50/95 px-4 py-3 text-sm text-red-900 shadow-sm;
   }
+  .admin-alert-success {
+    @apply rounded-xl border border-emerald-200/90 bg-emerald-50/95 px-4 py-3 text-sm text-emerald-900 shadow-sm;
+  }
   .admin-filter-pill {
     @apply rounded-full bg-white/90 px-4 py-1.5 text-sm font-medium text-slate-700 shadow-sm ring-1 ring-slate-200/90 transition hover:bg-slate-50 hover:ring-slate-300;
   }
