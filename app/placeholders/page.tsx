@@ -63,10 +63,29 @@ export default function PlaceholdersPage() {
   const [sortKey, setSortKey] = useState<SortKey | null>(null);
   const [sortDir, setSortDir] = useState<SortDir>("asc");
 
+  const [searchName, setSearchName] = useState("");
+  const [filterSourceType, setFilterSourceType] = useState("");
+
+  const sourceTypeOptions = useMemo(
+    () => Array.from(new Set(rows.map((r) => r.source_type).filter(Boolean))).sort(),
+    [rows],
+  );
+
+  const filteredRows = useMemo(
+    () =>
+      rows.filter((r) => {
+        if (searchName && !r.placeholder_name.toLowerCase().includes(searchName.toLowerCase()))
+          return false;
+        if (filterSourceType && r.source_type !== filterSourceType) return false;
+        return true;
+      }),
+    [rows, searchName, filterSourceType],
+  );
+
   const sortedRows = useMemo(() => {
-    if (sortKey === null) return rows;
-    return sortPlaceholders(rows, sortKey, sortDir);
-  }, [rows, sortKey, sortDir]);
+    if (sortKey === null) return filteredRows;
+    return sortPlaceholders(filteredRows, sortKey, sortDir);
+  }, [filteredRows, sortKey, sortDir]);
 
   function toggleSort(key: SortKey) {
     if (sortKey !== key) {
@@ -123,6 +142,27 @@ export default function PlaceholdersPage() {
         <div className="admin-alert-error mb-5">{error}</div>
       )}
 
+      <div className="mb-4 grid gap-3 sm:grid-cols-2">
+        <input
+          className="admin-input"
+          placeholder="Поиск по названию…"
+          value={searchName}
+          onChange={(e) => setSearchName(e.target.value)}
+        />
+        <select
+          className="admin-input"
+          value={filterSourceType}
+          onChange={(e) => setFilterSourceType(e.target.value)}
+        >
+          <option value="">Все типы источника</option>
+          {sourceTypeOptions.map((t) => (
+            <option key={t} value={t}>
+              {t}
+            </option>
+          ))}
+        </select>
+      </div>
+
       <div className="admin-card">
         <table className="w-full text-left text-sm">
           <thead className="admin-table-head">
@@ -171,10 +211,10 @@ export default function PlaceholdersPage() {
                   Загрузка…
                 </td>
               </tr>
-            ) : rows.length === 0 ? (
+            ) : sortedRows.length === 0 ? (
               <tr>
                 <td colSpan={4} className="px-5 py-12 text-center text-sm text-slate-500">
-                  Пусто
+                  {rows.length === 0 ? "Пусто" : "Ничего не найдено"}
                 </td>
               </tr>
             ) : (

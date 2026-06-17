@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { formatDate } from "@/lib/formatDate";
 
 type VariantDetail = {
   id: string;
@@ -222,6 +223,9 @@ function Cell({ value }: { value: unknown }) {
     return <span>{value ? "true" : "false"}</span>;
   }
   const s = String(value);
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(s)) {
+    return <span className="break-words text-slate-700">{formatDate(s)}</span>;
+  }
   if (s.length > 200) {
     return (
       <pre className="max-h-32 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-slate-800">

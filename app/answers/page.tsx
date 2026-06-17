@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { formatDate } from "@/lib/formatDate";
 
 type Filter = "all" | "passed" | "failed";
 
@@ -26,6 +27,20 @@ export default function AnswersPage() {
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [searchName, setSearchName] = useState("");
+  const [searchIsu, setSearchIsu] = useState("");
+
+  const displayRows = useMemo(
+    () =>
+      rows.filter((r) => {
+        if (searchName && !(r.student_name ?? "").toLowerCase().includes(searchName.toLowerCase()))
+          return false;
+        if (searchIsu && !String(r.student_isu ?? "").includes(searchIsu.trim()))
+          return false;
+        return true;
+      }),
+    [rows, searchName, searchIsu],
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -62,6 +77,21 @@ export default function AnswersPage() {
         <Link href="/templates" className="admin-link shrink-0 text-sm">
           ← К шаблонам
         </Link>
+      </div>
+
+      <div className="mb-4 grid gap-3 sm:grid-cols-2">
+        <input
+          className="admin-input"
+          placeholder="Поиск по имени студента…"
+          value={searchName}
+          onChange={(e) => setSearchName(e.target.value)}
+        />
+        <input
+          className="admin-input"
+          placeholder="Поиск по номеру ИСУ…"
+          value={searchIsu}
+          onChange={(e) => setSearchIsu(e.target.value)}
+        />
       </div>
 
       <div className="mb-5 flex flex-wrap gap-2">
@@ -108,14 +138,14 @@ export default function AnswersPage() {
                   Загрузка…
                 </td>
               </tr>
-            ) : rows.length === 0 ? (
+            ) : displayRows.length === 0 ? (
               <tr>
                 <td colSpan={8} className="px-5 py-12 text-center text-sm text-slate-500">
-                  Нет записей
+                  {rows.length === 0 ? "Нет записей" : "Ничего не найдено"}
                 </td>
               </tr>
             ) : (
-              rows.map((r) => (
+              displayRows.map((r) => (
                 <tr
                   key={r.id}
                   className="cursor-pointer border-b border-slate-100/90 align-top transition last:border-0 hover:bg-gradient-to-r hover:from-emerald-50/40 hover:to-transparent"
@@ -152,9 +182,7 @@ export default function AnswersPage() {
                     {r.attempts_total ?? 0}
                   </td>
                   <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-500">
-                    {r.created_at
-                      ? new Date(r.created_at).toLocaleString("ru-RU")
-                      : "—"}
+                    {formatDate(r.created_at)}
                   </td>
                   <td className="px-5 py-3.5">
                     <Link

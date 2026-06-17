@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { formatDate } from "@/lib/formatDate";
 
 type Filter = "all" | "passed" | "failed";
 
@@ -155,7 +156,7 @@ export default function TemplateVariantsPage() {
                   </td>
                   <td className="whitespace-nowrap px-5 py-3.5 text-xs text-slate-500">
                     {r.created_at
-                      ? new Date(r.created_at).toLocaleString("ru-RU")
+                      ? formatDate(r.created_at)
                       : "—"}
                   </td>
                 </tr>

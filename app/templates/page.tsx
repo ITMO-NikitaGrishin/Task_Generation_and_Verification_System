@@ -74,10 +74,41 @@ export default function TemplatesPage() {
   const [sortKey, setSortKey] = useState<SortKey | null>(null);
   const [sortDir, setSortDir] = useState<SortDir>("asc");
 
+  const [searchTitle, setSearchTitle] = useState("");
+  const [filterDifficulty, setFilterDifficulty] = useState("");
+  const [filterTaskType, setFilterTaskType] = useState("");
+  const [filterTopic, setFilterTopic] = useState("");
+
+  const difficultyOptions = useMemo(
+    () =>
+      Array.from(new Set(rows.map((r) => r.difficulty).filter((d): d is number => d !== null))).sort(
+        (a, b) => a - b,
+      ),
+    [rows],
+  );
+
+  const topicOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(rows.map((r) => r.topic).filter((t): t is string => t !== null && t !== "")),
+      ).sort((a, b) => a.localeCompare(b, "ru", { sensitivity: "base" })),
+    [rows],
+  );
+
+  const filteredRows = useMemo(() => {
+    return rows.filter((r) => {
+      if (searchTitle && !r.title.toLowerCase().includes(searchTitle.toLowerCase())) return false;
+      if (filterDifficulty && String(r.difficulty) !== filterDifficulty) return false;
+      if (filterTaskType && r.task_type !== filterTaskType) return false;
+      if (filterTopic && r.topic !== filterTopic) return false;
+      return true;
+    });
+  }, [rows, searchTitle, filterDifficulty, filterTaskType, filterTopic]);
+
   const sortedRows = useMemo(() => {
-    if (sortKey === null) return rows;
-    return sortTemplates(rows, sortKey, sortDir);
-  }, [rows, sortKey, sortDir]);
+    if (sortKey === null) return filteredRows;
+    return sortTemplates(filteredRows, sortKey, sortDir);
+  }, [filteredRows, sortKey, sortDir]);
 
   function toggleSort(key: SortKey) {
     if (sortKey !== key) {
@@ -134,6 +165,48 @@ export default function TemplatesPage() {
         <div className="admin-alert-error mb-5">{error}</div>
       )}
 
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <input
+          className="admin-input"
+          placeholder="Поиск по названию…"
+          value={searchTitle}
+          onChange={(e) => setSearchTitle(e.target.value)}
+        />
+        <select
+          className="admin-input"
+          value={filterDifficulty}
+          onChange={(e) => setFilterDifficulty(e.target.value)}
+        >
+          <option value="">Все уровни сложности</option>
+          {difficultyOptions.map((d) => (
+            <option key={d} value={String(d)}>
+              {d}
+            </option>
+          ))}
+        </select>
+        <select
+          className="admin-input"
+          value={filterTaskType}
+          onChange={(e) => setFilterTaskType(e.target.value)}
+        >
+          <option value="">Все типы</option>
+          <option value="DML">DML</option>
+          <option value="DDL">DDL</option>
+        </select>
+        <select
+          className="admin-input"
+          value={filterTopic}
+          onChange={(e) => setFilterTopic(e.target.value)}
+        >
+          <option value="">Все темы</option>
+          {topicOptions.map((t) => (
+            <option key={t} value={t}>
+              {t}
+            </option>
+          ))}
+        </select>
+      </div>
+
       <div className="admin-card">
         <table className="w-full text-left text-sm">
           <thead className="admin-table-head">
@@ -185,10 +258,10 @@ export default function TemplatesPage() {
                   Загрузка…
                 </td>
               </tr>
-            ) : rows.length === 0 ? (
+            ) : sortedRows.length === 0 ? (
               <tr>
                 <td colSpan={7} className="px-5 py-12 text-center text-sm text-slate-500">
-                  Пока нет заданий
+                  {rows.length === 0 ? "Пока нет заданий" : "Ничего не найдено"}
                 </td>
               </tr>
             ) : (
