@@ -3,6 +3,13 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import {
+  SOLUTION_HINTS,
+  TASK_TYPES,
+  TASK_TYPE_LABELS,
+  parseTaskType,
+  type TaskType,
+} from "@/lib/taskTypes";
 
 type Template = {
   id: string;
@@ -51,7 +58,7 @@ export default function TemplateEditPage() {
   const [title, setTitle] = useState("");
   const [bodyTemplate, setBodyTemplate] = useState("");
   const [solutionTemplate, setSolutionTemplate] = useState("");
-  const [taskType, setTaskType] = useState<"DML" | "DDL">("DML");
+  const [taskType, setTaskType] = useState<TaskType>("DML");
   const [difficulty, setDifficulty] = useState(1);
   const [difficultyOptions, setDifficultyOptions] = useState<number[]>([]);
   const [topic, setTopic] = useState("");
@@ -82,7 +89,7 @@ export default function TemplateEditPage() {
       setTitle(t.title ?? "");
       setBodyTemplate(t.body_template ?? "");
       setSolutionTemplate(t.solution_template ?? "");
-      setTaskType(t.task_type === "DDL" ? "DDL" : "DML");
+      setTaskType(parseTaskType(t.task_type));
       setDifficulty(Number(t.difficulty ?? 1));
       setTopic(t.topic ?? "");
       setTagsInput((t.tags ?? []).join(", "));
@@ -141,7 +148,7 @@ export default function TemplateEditPage() {
           return;
         }
         const newId = (j as { id?: string }).id;
-        if (newId) router.replace(`/templates/${newId}`);
+        if (newId) router.push(`/templates?created=${newId}`);
         else setError("Сервер не вернул id созданной записи");
         return;
       }
@@ -245,12 +252,20 @@ export default function TemplateEditPage() {
         </label>
 
         <label className="block">
-          <span className="admin-label">Шаблон решения</span>
+          <span className="admin-label">
+            {taskType === "VALUE" ? "Правильный ответ" : "Шаблон решения"}
+          </span>
           <textarea
-            className="admin-textarea min-h-[160px]"
+            className={`admin-textarea ${taskType === "VALUE" ? "min-h-[80px]" : "min-h-[160px]"}`}
             value={solutionTemplate}
             onChange={(e) => setSolutionTemplate(e.target.value)}
+            placeholder={
+              taskType === "VALUE"
+                ? "35   или   {color}   или   SELECT count(*) FROM students WHERE groupcode = '{grp}'"
+                : undefined
+            }
           />
+          <span className="mt-1.5 block text-xs text-slate-500">{SOLUTION_HINTS[taskType]}</span>
         </label>
 
         <div className="grid gap-4 sm:grid-cols-3">
@@ -259,10 +274,13 @@ export default function TemplateEditPage() {
             <select
               className="admin-input"
               value={taskType}
-              onChange={(e) => setTaskType(e.target.value as "DML" | "DDL")}
+              onChange={(e) => setTaskType(parseTaskType(e.target.value))}
             >
-              <option value="DML">DML</option>
-              <option value="DDL">DDL</option>
+              {TASK_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {TASK_TYPE_LABELS[t]}
+                </option>
+              ))}
             </select>
           </label>
 

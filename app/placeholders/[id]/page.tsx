@@ -3,6 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import {
+  listToSourceValue,
+  parseListText,
+  sourceValueToListText,
+} from "@/lib/placeholderList";
 
 type Row = {
   id: string;
@@ -60,7 +65,11 @@ export default function PlaceholderEditPage() {
       const r = (await res.json()) as Row;
       setPlaceholderName(r.placeholder_name ?? "");
       setSourceType(r.source_type ?? "list");
-      setSourceValue(r.source_value ?? "");
+      setSourceValue(
+        r.source_type === "list"
+          ? sourceValueToListText(r.source_value ?? "")
+          : (r.source_value ?? ""),
+      );
       setSourceColumn(r.source_column ?? "");
       setSourceFilter(r.source_filter ?? "");
       setUniqueWithinTask(Boolean(r.unique_within_task));
@@ -88,12 +97,23 @@ export default function PlaceholderEditPage() {
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    setSaving(true);
     setError(null);
+
+    let storedValue = sourceValue;
+    if (sourceType === "list") {
+      const items = parseListText(sourceValue);
+      if (items.length === 0) {
+        setError("Список пуст — введите значения через запятую");
+        return;
+      }
+      storedValue = listToSourceValue(items);
+    }
+
+    setSaving(true);
     const payload = {
       placeholder_name: placeholderName,
       source_type: sourceType,
-      source_value: sourceValue,
+      source_value: storedValue,
       source_column: sourceColumn,
       source_filter: sourceFilter.trim() === "" ? null : sourceFilter,
       unique_within_task: uniqueWithinTask,
@@ -114,7 +134,7 @@ export default function PlaceholderEditPage() {
           return;
         }
         const newId = (j as { id?: string }).id;
-        if (newId) router.replace(`/placeholders/${newId}`);
+        if (newId) router.push(`/placeholders?created=${newId}`);
         else setError("Сервер не вернул id созданной записи");
         return;
       }
@@ -215,12 +235,31 @@ export default function PlaceholderEditPage() {
         </label>
 
         <label className="block">
-          <span className="admin-label">Значение источника</span>
+          <span className="admin-label">
+            {sourceType === "list" ? "Значения списка" : "Значение источника"}
+          </span>
           <textarea
             className="admin-textarea min-h-[120px]"
             value={sourceValue}
             onChange={(e) => setSourceValue(e.target.value)}
+            placeholder={
+              sourceType === "list"
+                ? "test_green, test_red, test_blue"
+                : sourceType === "table"
+                  ? "имя таблицы, например course"
+                  : "SELECT ... — запрос, возвращающий одно значение"
+            }
           />
+          {sourceType === "list" && (
+            <span className="mt-1.5 block text-xs text-slate-500">
+              {(() => {
+                const items = parseListText(sourceValue);
+                return items.length === 0
+                  ? "Через запятую или по одному значению на строку — кавычки не нужны"
+                  : `${items.length} знач.: ${items.join(" · ")}`;
+              })()}
+            </span>
+          )}
         </label>
 
         <label className="block">

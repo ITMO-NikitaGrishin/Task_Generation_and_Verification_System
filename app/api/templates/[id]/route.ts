@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { nullIfEmpty, nullIfEmptyTags } from "@/lib/emptyToNull";
 import { pool } from "@/lib/db";
+import { parseTaskType } from "@/lib/taskTypes";
 
 type Ctx = { params: { id: string } };
 
@@ -70,7 +71,7 @@ export async function PUT(request: Request, context: Ctx) {
 
   const bodyTemplate = nullIfEmpty(body.body_template ?? null) ?? "";
   const solutionTemplate = nullIfEmpty(body.solution_template ?? null) ?? "";
-  const taskType = body.task_type === "DDL" ? "DDL" : "DML";
+  const taskType = parseTaskType(body.task_type);
   const difficulty = body.difficulty ?? 1;
   const topic = nullIfEmpty(body.topic ?? null);
   const tags = nullIfEmptyTags(body.tags) ?? [];

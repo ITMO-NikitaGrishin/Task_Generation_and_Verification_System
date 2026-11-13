@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useCreatedFlash } from "@/lib/useCreatedFlash";
+import { sourceValueToListText } from "@/lib/placeholderList";
 
 type Row = {
   id: string;
@@ -57,6 +59,7 @@ function sortPlaceholders(rows: Row[], key: SortKey, dir: SortDir): Row[] {
 
 export default function PlaceholdersPage() {
   const router = useRouter();
+  const created = useCreatedFlash((id) => `Плейсхолдер #${id} создан`);
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -137,6 +140,10 @@ export default function PlaceholdersPage() {
           + Создать
         </button>
       </div>
+
+      {created && (
+        <div className="admin-alert-success mb-5">{created}</div>
+      )}
 
       {error && (
         <div className="admin-alert-error mb-5">{error}</div>
@@ -227,7 +234,9 @@ export default function PlaceholdersPage() {
                   <td className="px-5 py-3.5 font-medium text-slate-900">{r.placeholder_name}</td>
                   <td className="px-4 py-3.5 text-slate-600">{r.source_type}</td>
                   <td className="max-w-md truncate px-4 py-3.5 font-mono text-xs text-slate-500">
-                    {r.source_value ?? ""}
+                    {r.source_type === "list"
+                      ? sourceValueToListText(r.source_value ?? "")
+                      : (r.source_value ?? "")}
                   </td>
                   <td className="px-5 py-3.5 text-slate-600">
                     {r.unique_within_task ? "Да" : "Нет"}

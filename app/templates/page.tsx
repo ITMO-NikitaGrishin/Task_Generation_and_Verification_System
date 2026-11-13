@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useCreatedFlash } from "@/lib/useCreatedFlash";
+import { TASK_TYPES, TASK_TYPE_BADGE, parseTaskType } from "@/lib/taskTypes";
 
 type Row = {
   id: string;
@@ -68,6 +70,7 @@ function sortTemplates(rows: Row[], key: SortKey, dir: SortDir): Row[] {
 
 export default function TemplatesPage() {
   const router = useRouter();
+  const created = useCreatedFlash((id) => `Задание #${id} создано`);
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -161,6 +164,10 @@ export default function TemplatesPage() {
         </button>
       </div>
 
+      {created && (
+        <div className="admin-alert-success mb-5">{created}</div>
+      )}
+
       {error && (
         <div className="admin-alert-error mb-5">{error}</div>
       )}
@@ -190,8 +197,11 @@ export default function TemplatesPage() {
           onChange={(e) => setFilterTaskType(e.target.value)}
         >
           <option value="">Все типы</option>
-          <option value="DML">DML</option>
-          <option value="DDL">DDL</option>
+          {TASK_TYPES.map((t) => (
+            <option key={t} value={t}>
+              {t}
+            </option>
+          ))}
         </select>
         <select
           className="admin-input"
@@ -275,7 +285,7 @@ export default function TemplatesPage() {
                     {r.title}
                   </td>
                   <td className="px-4 py-3.5 tabular-nums">
-                    <span className={`inline-block rounded px-1.5 py-0.5 text-xs font-semibold ${r.task_type === "DDL" ? "bg-violet-100 text-violet-700" : "bg-sky-100 text-sky-700"}`}>
+                    <span className={`inline-block rounded px-1.5 py-0.5 text-xs font-semibold ${TASK_TYPE_BADGE[parseTaskType(r.task_type)]}`}>
                       {r.task_type}
                     </span>
                   </td>
