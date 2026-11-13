@@ -45,11 +45,34 @@
 npm install
 ```
 
+### База данных
+
+Скрипты лежат в [`sql/`](./sql) и выполняются по порядку в пустой базе (схема `public`):
+
+| Файл | Что делает |
+|---|---|
+| `01_tables_and_data.sql` | таблицы системы и учебного курса, задания, плейсхолдеры, тестовые данные |
+| `02_generate_task.sql` | функция `generate_task` — генерация варианта задания |
+| `03_check_task.sql` | функции `check_task`, `normalize_answer`, `replace_table_name` — проверка ответа (DML / DDL / VALUE) |
+
+```bash
+psql -U postgres -c "CREATE DATABASE dbstud ENCODING 'UTF8' TEMPLATE template0"
+psql -U postgres -d dbstud -f sql/01_tables_and_data.sql
+psql -U postgres -d dbstud -f sql/02_generate_task.sql
+psql -U postgres -d dbstud -f sql/03_check_task.sql
+```
+
+`01_tables_and_data.sql` начинается с `DROP TABLE ... CASCADE` — повторный запуск полностью пересоздаёт данные (варианты и попытки студентов удаляются).
+
+### Подключение
+
 Создайте файл `.env.local` в корне проекта:
 
 ```env
 DATABASE_URL=postgresql://user:password@host:5432/database
 ```
+
+Для `localhost` SSL отключается автоматически, для удалённых серверов — включается.
 
 ```bash
 npm run dev
@@ -72,9 +95,12 @@ npm run start   # запуск после сборки
 │   └── api/             # REST API
 ├── components/
 │   └── AppSidebar.tsx   # боковая навигация
-└── lib/
-    ├── db.ts            # подключение к PostgreSQL
-    └── emptyToNull.ts   # утилита нормализации данных
+├── lib/
+│   ├── db.ts            # подключение к PostgreSQL
+│   ├── taskTypes.ts     # типы заданий (DML / DDL / VALUE)
+│   ├── placeholderList.ts # список плейсхолдера: текст ⇄ JSON
+│   └── emptyToNull.ts   # утилита нормализации данных
+└── sql/                 # скрипты создания БД и функций
 ```
 
 Подробная техническая документация — в [SPECIFICATION.md](./SPECIFICATION.md).
