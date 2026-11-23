@@ -73,6 +73,7 @@ DECLARE
     v_expected_tables   text;
     v_tables_differ     boolean;
     v_diff_msg          text;
+    v_ddl_done          boolean := false;  -- сравнение DDL действительно завершено (защита от поддельного NIR01)
     v_forbidden         text[] := ARRAY['drop','delete','update','insert','truncate','alter','grant','revoke'];
     v_word              text;
     -- VALUE
@@ -132,11 +133,14 @@ BEGIN
 
     v_attempt_num := v_attempt_num + 1;
 
-    -- 5. Проверяем запрос на запрещённые команды
-    --    (для VALUE ответ студента не выполняется, проверка не нужна)
+    -- 5. Проверяем запрос на запрещённые команды — только для DML.
+    --    VALUE: ответ студента не выполняется.
+    --    DDL: SQL студента выполняется под ролью nir_checker, которая может менять только
+    --    объекты своей временной схемы, и всё сделанное откатывается — внутри своей схемы
+    --    разрешено всё (ALTER, DROP, ON DELETE/ON UPDATE и т.д.).
     IF v_task_type = 'DML' THEN
         v_forbidden := array_append(v_forbidden, 'create');
-    ELSIF v_task_type = 'VALUE' THEN
+    ELSE
         v_forbidden := ARRAY[]::text[];
     END IF;
 
@@ -356,10 +360,14 @@ BEGIN
                 END IF;
 
                 -- Откатываем всё созданное (схемы, таблицы, search_path)
+                v_ddl_done := true;
                 RAISE EXCEPTION USING ERRCODE = 'NIR01', MESSAGE = 'DDL_DONE';
             EXCEPTION
                 WHEN SQLSTATE 'NIR01' THEN
-                    NULL;
+                    -- NIR01 мог выбросить и сам студент (RAISE в DO-блоке) — тогда это ошибка
+                    IF NOT v_ddl_done THEN
+                        RAISE EXCEPTION 'Запрос завершился ошибкой: %', SQLERRM;
+                    END IF;
             END;
 
         ELSIF v_task_type = 'VALUE' THEN
