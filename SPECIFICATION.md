@@ -136,9 +136,9 @@ NIR/
 
 ### 7.6. Ответы на задания (`/answers`, `/answers/[variantId]`)
 
-- **`/answers`**: все строки `student_task_variants` с именем студента, ИСУ, названием шаблона, условием (`body`), флагом **выполнено** (`is_passed`), числом попыток **`attempts_total`** (см. API), датой создания, ссылкой «История».
+- **`/answers`**: все строки `student_task_variants` с именем студента, ИСУ, названием шаблона, условием (`body`), флагом **выполнено** (`is_passed`), числом попыток **`attempts_total`** (см. API; записи с `status = 'error'` попытками не считаются), датой создания, ссылкой «История».
 - Фильтр: все / выполнили / ещё нет.
-- **`/answers/[variantId]`**: сводка по варианту + таблица попыток из `student_task_attempts` для той же пары `(student_id, template_id)`, порядок по `attempt_num`, затем `id`.
+- **`/answers/[variantId]`**: сводка по варианту + таблица попыток из `student_task_attempts` для той же пары `(student_id, template_id)`, порядок по `id` (хронологически); у записей с ошибкой `attempt_num` пустой.
 
 ---
 
@@ -175,7 +175,7 @@ NIR/
 
 | Метод | Путь | Действие |
 |-------|------|----------|
-| GET | `/api/answers?filter=all\|passed\|failed` | Все варианты с `attempts_total` = COUNT попыток по `(student_id, template_id)` |
+| GET | `/api/answers?filter=all\|passed\|failed` | Все варианты с `attempts_total` = COUNT(`attempt_num`) по `(student_id, template_id)` — без записей-ошибок |
 | GET | `/api/answers/[variantId]/attempts` | `{ variant, attempts[] }` — попытки по `student_id` + `template_id` из найденного варианта |
 
 ---
@@ -189,7 +189,7 @@ CREATE TABLE student_task_attempts (
     id          BIGSERIAL PRIMARY KEY,
     student_id  BIGINT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
     template_id BIGINT NOT NULL REFERENCES task_templates(id) ON DELETE RESTRICT,
-    attempt_num SMALLINT NOT NULL,
+    attempt_num SMALLINT,          -- NULL для status = 'error'
     query       TEXT NOT NULL,
     status      TEXT NOT NULL CHECK (status IN ('pass', 'fail', 'error')),
     error_msg   TEXT,
@@ -199,8 +199,8 @@ CREATE TABLE student_task_attempts (
 );
 ```
 
-- **Подсчёт «Попыток всего»** в списке ответов: `COUNT(*)` по `student_id` и `template_id`, совпадающим с вариантом.
-- **История** на странице варианта: те же фильтры, сортировка `ORDER BY attempt_num ASC, id ASC`.
+- **Подсчёт «Попыток всего»** в списке ответов: `COUNT(attempt_num)` (ошибки не считаются) по `student_id` и `template_id`, совпадающим с вариантом.
+- **История** на странице варианта: те же фильтры, сортировка `ORDER BY id ASC` (у записей с ошибкой `attempt_num` пустой).
 - Если у нескольких вариантов один и тот же студент и шаблон, история попыток **общая** (ограничение модели данных).
 
 ---

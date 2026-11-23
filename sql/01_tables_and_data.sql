@@ -90,7 +90,7 @@ CREATE TABLE student_task_attempts (
     id          BIGSERIAL PRIMARY KEY,
     student_id  BIGINT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
     template_id BIGINT NOT NULL REFERENCES task_templates(id) ON DELETE RESTRICT,
-    attempt_num SMALLINT NOT NULL,
+    attempt_num SMALLINT,          -- NULL для status = 'error': ошибка не считается попыткой
     query       TEXT NOT NULL,
     status      TEXT NOT NULL CHECK (status IN ('pass', 'fail', 'error')),
     error_msg   TEXT,
@@ -732,3 +732,15 @@ INSERT INTO phone_list (studentid, phonetype, phone) VALUES
 (345586, 'cell', 7931233444),
 (345587, 'cell', 7931676776),
 (345588, 'cell', 7923756785);
+
+
+-- Служебные таблицы закрыты для роли-песочницы nir_checker (см. 04_checker_role.sql).
+-- Нужно здесь, т.к. при пересоздании таблиц они получают права по умолчанию (ALTER DEFAULT PRIVILEGES).
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nir_checker') THEN
+        REVOKE ALL ON users, task_templates, task_template_meta, task_placeholders,
+                      student_task_variants, student_task_attempts
+        FROM nir_checker;
+    END IF;
+END $$;

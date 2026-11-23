@@ -122,7 +122,11 @@ export default function AnswerVariantDetailPage() {
             {variant.is_passed ? "Да" : "Нет"}
           </span>
           <span className="text-sm text-slate-500">
-            Попыток в истории:{" "}
+            Попыток:{" "}
+            <strong className="text-slate-900">
+              {attempts.filter((a) => a.attempt_num != null).length}
+            </strong>
+            {" · "}записей в истории (вместе с ошибками):{" "}
             <strong className="text-slate-900">{attempts.length}</strong>
           </span>
         </div>

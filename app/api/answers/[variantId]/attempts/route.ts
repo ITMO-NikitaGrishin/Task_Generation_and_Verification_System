@@ -53,7 +53,7 @@ export async function GET(_request: Request, context: Ctx) {
         `SELECT id, student_id, template_id, attempt_num, query, status, error_msg, created_at
          FROM student_task_attempts
          WHERE student_id = $1 AND template_id = $2
-         ORDER BY attempt_num ASC, id ASC`,
+         ORDER BY id ASC`,
         [sid, tid],
       );
       attempts = rows as Record<string, unknown>[];

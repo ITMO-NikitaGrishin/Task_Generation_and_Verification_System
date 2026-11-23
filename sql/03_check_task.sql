@@ -1,38 +1,9 @@
-CREATE OR REPLACE FUNCTION replace_table_name(
-    p_query      text,
-    p_old_name   text,
-    p_new_name   text
-)
-RETURNS text AS $$
-DECLARE
-    v_result text;
-    v_suffix text;
-BEGIN
-    -- Извлекаем суффикс который мы добавляем к имени таблицы
-    -- например из 'products_100' извлекаем '_100'
-    v_suffix := substring(p_new_name FROM length(p_old_name) + 1);
+-- replace_table_name больше не нужна: DDL проверяется во временных схемах
+DROP FUNCTION IF EXISTS replace_table_name(text, text, text);
 
-    v_result := p_query;
-
-    -- Заменяем имя таблицы
-    v_result := regexp_replace(
-        v_result,
-        '(?i)\m' || p_old_name || '\M',
-        p_new_name,
-        'g'
-    );
-
-    -- Переименовываем индексы — ищем слово после INDEX и добавляем суффикс
-    v_result := regexp_replace(
-        v_result,
-        '(?i)(CREATE\s+INDEX\s+)(\w+)',
-        '\1\2' || v_suffix,
-        'g'
-    );
-
-    RETURN v_result;
-END;
-$$ LANGUAGE plpgsql IMMUTABLE;
+-- Миграция для уже развёрнутых БД: записи с ошибкой (status = 'error') хранятся
+-- с attempt_num = NULL и не считаются попыткой. Повторный запуск безопасен.
+ALTER TABLE student_task_attempts ALTER COLUMN attempt_num DROP NOT NULL;
 
 
 
@@ -60,6 +31,18 @@ $$ LANGUAGE plpgsql IMMUTABLE;
 
 
 
+-- Подготовка SELECT-запроса к оборачиванию в подзапрос FROM (...) t:
+-- убираем завершающие ';' и пробелы, добавляем перевод строки в конце,
+-- чтобы строчный комментарий (--) в последней строке не «съел» закрывающую скобку.
+CREATE OR REPLACE FUNCTION prepare_subquery(p_query text)
+RETURNS text AS $$
+BEGIN
+    RETURN regexp_replace(p_query, '[\s;]+$', '') || E'\n';
+END;
+$$ LANGUAGE plpgsql IMMUTABLE;
+
+
+
 CREATE OR REPLACE FUNCTION check_task(
     p_student_isu bigint,
     p_template_id bigint,
@@ -78,21 +61,17 @@ DECLARE
     v_status            text;
     v_error_msg         text;
     v_task_type         text;
+    v_student_sql       text;   -- запрос студента, подготовленный для подзапроса
+    v_solution_sql      text;   -- эталон, подготовленный для подзапроса
     -- DML
     v_student_hash      text;
     v_solution_hash     text;
-    v_student_count     bigint;
-    v_solution_count    bigint;
-    v_student_cols      text;
-    v_solution_cols     text;
     -- DDL
-    v_table_name        text;
-    v_student_table     text;
-    v_solution_table    text;
-    v_student_query     text;
-    v_solution_query    text;
-    v_diff_cols         text;
-    v_diff_indexes      text;
+    v_student_schema    text;
+    v_solution_schema   text;
+    v_old_search_path   text;
+    v_expected_tables   text;
+    v_tables_differ     boolean;
     v_diff_msg          text;
     v_forbidden         text[] := ARRAY['drop','delete','update','insert','truncate','alter','grant','revoke'];
     v_word              text;
@@ -131,7 +110,10 @@ BEGIN
         RETURN;
     END IF;
 
-    -- 3. Считаем текущее кол-во попыток
+    -- 3. Считаем текущее кол-во попыток.
+    --    Попытка — только проверка с результатом pass/fail. Записи с error
+    --    (запрещённая команда, ошибка в запросе, таймаут) хранятся в истории
+    --    с attempt_num = NULL и в счётчик не входят (MAX игнорирует NULL).
     SELECT COALESCE(MAX(attempt_num), 0) INTO v_attempt_num
     FROM student_task_attempts
     WHERE student_id = v_user_id AND template_id = p_template_id;
@@ -163,8 +145,9 @@ BEGIN
             v_status    := 'error';
             v_error_msg := 'Запрос содержит запрещённую команду: ' || upper(v_word);
 
+            -- ошибка — не попытка: attempt_num = NULL
             INSERT INTO student_task_attempts (student_id, template_id, attempt_num, query, status, error_msg)
-            VALUES (v_user_id, p_template_id, v_attempt_num, p_query, v_status, v_error_msg);
+            VALUES (v_user_id, p_template_id, NULL, p_query, v_status, v_error_msg);
 
             status    := v_status;
             error_msg := v_error_msg;
@@ -174,10 +157,14 @@ BEGIN
     END LOOP;
 
     -- 6. Ветка по типу задания
+    v_student_sql  := prepare_subquery(p_query);
+    v_solution_sql := prepare_subquery(v_solution);
+
     BEGIN
         IF v_task_type = 'DML' THEN
 
-            EXECUTE format($q$
+            -- Запрос студента — с правами роли-песочницы nir_checker (см. 04_checker_role.sql)
+            v_student_hash := public.checker_scalar(format($q$
                 SELECT md5(string_agg(norm::text, ',' ORDER BY norm::text))
                 FROM (
                     SELECT (
@@ -186,8 +173,9 @@ BEGIN
                     ) AS norm
                     FROM (%s) t
                 ) sub
-            $q$, p_query) INTO v_student_hash;
+            $q$, v_student_sql));
 
+            -- Эталон — с обычными правами
             EXECUTE format($q$
                 SELECT md5(string_agg(norm::text, ',' ORDER BY norm::text))
                 FROM (
@@ -197,197 +185,169 @@ BEGIN
                     ) AS norm
                     FROM (%s) t
                 ) sub
-            $q$, v_solution) INTO v_solution_hash;
+            $q$, v_solution_sql) INTO v_solution_hash;
 
             IF v_student_hash IS NOT DISTINCT FROM v_solution_hash THEN
                 v_status    := 'pass';
                 v_error_msg := NULL;
             ELSE
                 v_status := 'fail';
-
-                EXECUTE format('SELECT COUNT(*) FROM (%s) t', p_query)
-                INTO v_student_count;
-
-                EXECUTE format('SELECT COUNT(*) FROM (%s) t', v_solution)
-                INTO v_solution_count;
-
-                EXECUTE format($q$
-                    SELECT string_agg(key, ', ' ORDER BY key)
-                    FROM (SELECT * FROM (%s) t LIMIT 1) r,
-                    jsonb_each(row_to_json(r)::jsonb)
-                $q$, p_query) INTO v_student_cols;
-
-                EXECUTE format($q$
-                    SELECT string_agg(key, ', ' ORDER BY key)
-                    FROM (SELECT * FROM (%s) t LIMIT 1) r,
-                    jsonb_each(row_to_json(r)::jsonb)
-                $q$, v_solution) INTO v_solution_cols;
-
                 v_error_msg := 'Что-то не так, проверь ещё раз';
             END IF;
 
         ELSIF v_task_type = 'DDL' THEN
 
-            SELECT (regexp_matches(v_solution, '(?i)CREATE\s+TABLE\s+(\w+)'))[1]
-            INTO v_table_name;
-
-            IF v_table_name IS NULL THEN
-                RAISE EXCEPTION 'Не удалось извлечь имя таблицы из эталонного решения';
-            END IF;
-
-            v_student_table  := v_table_name || '_' || p_student_isu;
-            v_solution_table := v_table_name || '_solution_' || p_template_id;
-
-            IF NOT (lower(p_query) ~ ('create\s+table\s+' || lower(v_table_name) || '\M')) THEN
-                v_status    := 'fail';
-                v_error_msg := format(
-                    'Название таблицы не совпадает: ожидается %s, проверь своё решение',
-                    v_table_name
-                );
-
-                INSERT INTO student_task_attempts (student_id, template_id, attempt_num, query, status, error_msg)
-                VALUES (v_user_id, p_template_id, v_attempt_num, p_query, v_status, v_error_msg);
-
-                status    := v_status;
-                error_msg := v_error_msg;
-                RETURN NEXT;
-                RETURN;
-            END IF;
-
-            v_student_query  := replace_table_name(p_query,    v_table_name, v_student_table);
-            v_solution_query := replace_table_name(v_solution, v_table_name, v_solution_table);
+            -- Студент и эталон выполняются каждый в своей временной схеме,
+            -- тексты запросов не меняются. Затем сравнивается содержимое схем.
+            -- Студент выполняется первым и с правами роли nir_checker: создавать объекты
+            -- он может только в своей схеме, а схемы эталона в этот момент ещё не существует
+            -- (pg_catalog доступен на чтение всем — подсмотреть структуру эталона нельзя).
+            -- В конце блок намеренно завершается исключением DDL_DONE (SQLSTATE NIR01):
+            -- откатывается всё, что создали студент и эталон (в т.ч. объекты вне схем),
+            -- а вычисленные значения переменных сохраняются.
+            v_student_schema  := 'chk_s_' || pg_backend_pid();
+            v_solution_schema := 'chk_e_' || pg_backend_pid();
+            v_old_search_path := current_setting('search_path');
 
             BEGIN
-                EXECUTE v_student_query;
-                EXECUTE v_solution_query;
+                -- Студент
+                EXECUTE format('CREATE SCHEMA %I', v_student_schema);
+                EXECUTE format('GRANT USAGE, CREATE ON SCHEMA %I TO nir_checker', v_student_schema);
+                PERFORM set_config('search_path', quote_ident(v_student_schema), true);
+                PERFORM public.checker_exec(p_query);
 
-                -- Сравниваем столбцы с учётом типа, длины, точности и NOT NULL
-                -- Убран фильтр table_schema — схема может быть не public
-                SELECT string_agg(diff_msg, '; ')
-                INTO v_diff_cols
-                FROM (
-                    SELECT format(
-                        'отсутствует столбец "%s" (%s%s)',
-                        column_name,
-                        CASE
-                            WHEN character_maximum_length IS NOT NULL
-                                THEN data_type || '(' || character_maximum_length || ')'
-                            WHEN numeric_precision IS NOT NULL AND numeric_scale IS NOT NULL
-                                THEN data_type || '(' || numeric_precision || ',' || numeric_scale || ')'
-                            ELSE data_type
-                        END,
-                        CASE WHEN is_nullable = 'NO' THEN ' NOT NULL' ELSE '' END
-                    ) AS diff_msg
-                    FROM information_schema.columns
-                    WHERE table_name = v_solution_table
-                    EXCEPT
-                    SELECT format(
-                        'отсутствует столбец "%s" (%s%s)',
-                        column_name,
-                        CASE
-                            WHEN character_maximum_length IS NOT NULL
-                                THEN data_type || '(' || character_maximum_length || ')'
-                            WHEN numeric_precision IS NOT NULL AND numeric_scale IS NOT NULL
-                                THEN data_type || '(' || numeric_precision || ',' || numeric_scale || ')'
-                            ELSE data_type
-                        END,
-                        CASE WHEN is_nullable = 'NO' THEN ' NOT NULL' ELSE '' END
-                    )
-                    FROM information_schema.columns
-                    WHERE table_name = v_student_table
-
-                    UNION ALL
-
-                    SELECT format(
-                        'лишний столбец "%s" (%s%s)',
-                        column_name,
-                        CASE
-                            WHEN character_maximum_length IS NOT NULL
-                                THEN data_type || '(' || character_maximum_length || ')'
-                            WHEN numeric_precision IS NOT NULL AND numeric_scale IS NOT NULL
-                                THEN data_type || '(' || numeric_precision || ',' || numeric_scale || ')'
-                            ELSE data_type
-                        END,
-                        CASE WHEN is_nullable = 'NO' THEN ' NOT NULL' ELSE '' END
-                    ) AS diff_msg
-                    FROM information_schema.columns
-                    WHERE table_name = v_student_table
-                    EXCEPT
-                    SELECT format(
-                        'лишний столбец "%s" (%s%s)',
-                        column_name,
-                        CASE
-                            WHEN character_maximum_length IS NOT NULL
-                                THEN data_type || '(' || character_maximum_length || ')'
-                            WHEN numeric_precision IS NOT NULL AND numeric_scale IS NOT NULL
-                                THEN data_type || '(' || numeric_precision || ',' || numeric_scale || ')'
-                            ELSE data_type
-                        END,
-                        CASE WHEN is_nullable = 'NO' THEN ' NOT NULL' ELSE '' END
-                    )
-                    FROM information_schema.columns
-                    WHERE table_name = v_solution_table
-                ) diffs;
-
-                -- Сравниваем индексы
-                -- Нормализация: убираем имя схемы и имена таблиц через regexp_replace
-                SELECT string_agg(diff_msg, '; ')
-                INTO v_diff_indexes
-                FROM (
-                    SELECT format('отсутствует индекс: %s',
-                        regexp_replace(
-                            regexp_replace(
-                                regexp_replace(indexdef, '\S+\.' || v_solution_table, 'table', 'g'),
-                            v_solution_table, 'table', 'g'),
-                        v_student_table, 'table', 'g')
-                    ) AS diff_msg
-                    FROM pg_indexes
-                    WHERE tablename = v_solution_table
-                    EXCEPT
-                    SELECT format('отсутствует индекс: %s',
-                        regexp_replace(
-                            regexp_replace(
-                                regexp_replace(indexdef, '\S+\.' || v_student_table, 'table', 'g'),
-                            v_solution_table, 'table', 'g'),
-                        v_student_table, 'table', 'g')
-                    )
-                    FROM pg_indexes
-                    WHERE tablename = v_student_table
-
-                    UNION ALL
-
-                    SELECT format('лишний индекс: %s',
-                        regexp_replace(
-                            regexp_replace(
-                                regexp_replace(indexdef, '\S+\.' || v_student_table, 'table', 'g'),
-                            v_student_table, 'table', 'g'),
-                        v_solution_table, 'table', 'g')
-                    ) AS diff_msg
-                    FROM pg_indexes
-                    WHERE tablename = v_student_table
-                    EXCEPT
-                    SELECT format('лишний индекс: %s',
-                        regexp_replace(
-                            regexp_replace(
-                                regexp_replace(indexdef, '\S+\.' || v_solution_table, 'table', 'g'),
-                            v_student_table, 'table', 'g'),
-                        v_solution_table, 'table', 'g')
-                    )
-                    FROM pg_indexes
-                    WHERE tablename = v_solution_table
-                ) diffs;
-
-                v_diff_msg := CASE
-                    WHEN v_diff_cols IS NOT NULL AND v_diff_indexes IS NOT NULL
-                        THEN v_diff_cols || '; ' || v_diff_indexes
-                    WHEN v_diff_cols IS NOT NULL
-                        THEN v_diff_cols
-                    WHEN v_diff_indexes IS NOT NULL
-                        THEN v_diff_indexes
-                    ELSE NULL
+                -- Эталон
+                PERFORM set_config('search_path', v_old_search_path, true);
+                EXECUTE format('CREATE SCHEMA %I', v_solution_schema);
+                PERFORM set_config('search_path', quote_ident(v_solution_schema), true);
+                BEGIN
+                    EXECUTE v_solution;
+                EXCEPTION WHEN OTHERS THEN
+                    RAISE EXCEPTION 'Ошибка в эталонном решении задания id = %: %', p_template_id, SQLERRM;
                 END;
 
-                IF v_diff_msg IS NULL THEN
+                PERFORM set_config('search_path', v_old_search_path, true);
+
+                -- Таблицы, которые должны быть по эталону
+                SELECT string_agg(c.relname::text, ', ' ORDER BY c.relname)
+                INTO v_expected_tables
+                FROM pg_catalog.pg_class c
+                JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = v_solution_schema AND c.relkind IN ('r', 'p');
+
+                IF v_expected_tables IS NULL THEN
+                    RAISE EXCEPTION 'Эталонное решение задания id = % не создаёт ни одной таблицы', p_template_id;
+                END IF;
+
+                -- Описание объектов обеих схем в виде строк (имена схем и индексов не участвуют):
+                --   таблица      — имя;
+                --   столбец      — таблица.столбец (тип NOT NULL);
+                --   индекс       — таблица: PRIMARY KEY / UNIQUE / INDEX [USING метод] (столбцы) [WHERE ...];
+                --   внешний ключ — таблица (столбцы) -> таблица (столбцы) [ON DELETE ...] [ON UPDATE ...].
+                -- Сравнение через EXCEPT ALL: учитываются и дубликаты (например, два одинаковых индекса).
+                WITH obj(sch, kind, descr) AS (
+                    SELECT n.nspname::text, 'таблица'::text, c.relname::text
+                    FROM pg_catalog.pg_class c
+                    JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+                    WHERE n.nspname IN (v_student_schema, v_solution_schema)
+                      AND c.relkind IN ('r', 'p')
+
+                    UNION ALL
+
+                    SELECT n.nspname::text, 'столбец',
+                           pg_catalog.format('%s.%s (%s%s)',
+                               c.relname, a.attname,
+                               pg_catalog.format_type(a.atttypid, a.atttypmod),
+                               CASE WHEN a.attnotnull THEN ' NOT NULL' ELSE '' END)
+                    FROM pg_catalog.pg_attribute a
+                    JOIN pg_catalog.pg_class c     ON c.oid = a.attrelid
+                    JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+                    WHERE n.nspname IN (v_student_schema, v_solution_schema)
+                      AND c.relkind IN ('r', 'p')
+                      AND a.attnum > 0 AND NOT a.attisdropped
+
+                    UNION ALL
+
+                    SELECT n.nspname::text, 'индекс',
+                           pg_catalog.format('%s: %s%s (%s)%s',
+                               t.relname,
+                               CASE WHEN i.indisprimary THEN 'PRIMARY KEY'
+                                    WHEN i.indisunique  THEN 'UNIQUE'
+                                    ELSE 'INDEX' END,
+                               CASE WHEN am.amname <> 'btree' THEN ' USING ' || am.amname ELSE '' END,
+                               (SELECT pg_catalog.string_agg(pg_catalog.pg_get_indexdef(i.indexrelid, k, true), ', ' ORDER BY k)
+                                FROM pg_catalog.generate_series(1, i.indnkeyatts) k),
+                               CASE WHEN i.indpred IS NOT NULL
+                                    THEN ' WHERE ' || pg_catalog.pg_get_expr(i.indpred, i.indrelid, true)
+                                    ELSE '' END)
+                    FROM pg_catalog.pg_index i
+                    JOIN pg_catalog.pg_class t     ON t.oid  = i.indrelid
+                    JOIN pg_catalog.pg_class ic    ON ic.oid = i.indexrelid
+                    JOIN pg_catalog.pg_am am       ON am.oid = ic.relam
+                    JOIN pg_catalog.pg_namespace n ON n.oid  = t.relnamespace
+                    WHERE n.nspname IN (v_student_schema, v_solution_schema)
+
+                    UNION ALL
+
+                    SELECT n.nspname::text, 'внешний ключ',
+                           pg_catalog.format('%s (%s) -> %s (%s)%s%s',
+                               t.relname, k.cols, rt.relname, rk.cols,
+                               CASE con.confdeltype
+                                    WHEN 'c' THEN ' ON DELETE CASCADE'
+                                    WHEN 'n' THEN ' ON DELETE SET NULL'
+                                    WHEN 'd' THEN ' ON DELETE SET DEFAULT'
+                                    WHEN 'r' THEN ' ON DELETE RESTRICT'
+                                    ELSE '' END,
+                               CASE con.confupdtype
+                                    WHEN 'c' THEN ' ON UPDATE CASCADE'
+                                    WHEN 'n' THEN ' ON UPDATE SET NULL'
+                                    WHEN 'd' THEN ' ON UPDATE SET DEFAULT'
+                                    WHEN 'r' THEN ' ON UPDATE RESTRICT'
+                                    ELSE '' END)
+                    FROM pg_catalog.pg_constraint con
+                    JOIN pg_catalog.pg_class t     ON t.oid  = con.conrelid
+                    JOIN pg_catalog.pg_class rt    ON rt.oid = con.confrelid
+                    JOIN pg_catalog.pg_namespace n ON n.oid  = t.relnamespace
+                    CROSS JOIN LATERAL (
+                        SELECT pg_catalog.string_agg(a.attname::text, ', ' ORDER BY u.ord)
+                        FROM pg_catalog.unnest(con.conkey) WITH ORDINALITY u(attnum, ord)
+                        JOIN pg_catalog.pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = u.attnum
+                    ) k(cols)
+                    CROSS JOIN LATERAL (
+                        SELECT pg_catalog.string_agg(a.attname::text, ', ' ORDER BY u.ord)
+                        FROM pg_catalog.unnest(con.confkey) WITH ORDINALITY u(attnum, ord)
+                        JOIN pg_catalog.pg_attribute a ON a.attrelid = con.confrelid AND a.attnum = u.attnum
+                    ) rk(cols)
+                    WHERE n.nspname IN (v_student_schema, v_solution_schema)
+                      AND con.contype = 'f'
+                ),
+                missing AS (
+                    SELECT kind, descr FROM obj WHERE sch = v_solution_schema
+                    EXCEPT ALL
+                    SELECT kind, descr FROM obj WHERE sch = v_student_schema
+                ),
+                extra AS (
+                    SELECT kind, descr FROM obj WHERE sch = v_student_schema
+                    EXCEPT ALL
+                    SELECT kind, descr FROM obj WHERE sch = v_solution_schema
+                )
+                SELECT
+                    pg_catalog.string_agg(msg, '; ' ORDER BY msg),
+                    COALESCE(bool_or(kind = 'таблица'), false)
+                INTO v_diff_msg, v_tables_differ
+                FROM (
+                    SELECT kind, 'отсутствует ' || kind || ' ' || descr AS msg FROM missing
+                    UNION ALL
+                    SELECT kind,
+                           CASE WHEN kind = 'таблица' THEN 'лишняя ' ELSE 'лишний ' END || kind || ' ' || descr
+                    FROM extra
+                ) diffs;
+
+                IF v_tables_differ THEN
+                    v_status    := 'fail';
+                    v_error_msg := format('Набор таблиц не совпадает: ожидаются таблицы %s, проверь своё решение',
+                                          v_expected_tables);
+                ELSIF v_diff_msg IS NULL THEN
                     v_status    := 'pass';
                     v_error_msg := NULL;
                 ELSE
@@ -395,13 +355,12 @@ BEGIN
                     v_error_msg := 'Что-то не так, проверь ещё раз';
                 END IF;
 
-            EXCEPTION WHEN OTHERS THEN
-                v_status    := 'error';
-                v_error_msg := SQLERRM;
+                -- Откатываем всё созданное (схемы, таблицы, search_path)
+                RAISE EXCEPTION USING ERRCODE = 'NIR01', MESSAGE = 'DDL_DONE';
+            EXCEPTION
+                WHEN SQLSTATE 'NIR01' THEN
+                    NULL;
             END;
-
-            EXECUTE format('DROP TABLE IF EXISTS %I', v_student_table);
-            EXECUTE format('DROP TABLE IF EXISTS %I', v_solution_table);
 
         ELSIF v_task_type = 'VALUE' THEN
 
@@ -412,7 +371,7 @@ BEGIN
                     SELECT (SELECT value FROM json_each_text(row_to_json(t)) LIMIT 1)
                     FROM (%s) t
                     LIMIT 1
-                $q$, v_solution) INTO v_expected;
+                $q$, v_solution_sql) INTO v_expected;
 
                 IF v_expected IS NULL THEN
                     RAISE EXCEPTION 'Эталонный запрос задания id = % не вернул значения', p_template_id;
@@ -431,16 +390,16 @@ BEGIN
 
         END IF;
 
-    EXCEPTION WHEN OTHERS THEN
-        IF v_student_table IS NOT NULL THEN
-            EXECUTE format('DROP TABLE IF EXISTS %I', v_student_table);
-        END IF;
-        IF v_solution_table IS NOT NULL THEN
-            EXECUTE format('DROP TABLE IF EXISTS %I', v_solution_table);
-        END IF;
-
-        v_status    := 'error';
-        v_error_msg := SQLERRM;
+    EXCEPTION
+        -- Сработал statement_timeout (его выставляет вызывающая сторона, см. README).
+        -- WHEN OTHERS это исключение не ловит, поэтому обрабатываем отдельно.
+        WHEN query_canceled THEN
+            v_status    := 'error';
+            v_error_msg := 'Превышено время выполнения запроса';
+        WHEN OTHERS THEN
+            -- всё, что успело создаться внутри блока, откатывается автоматически
+            v_status    := 'error';
+            v_error_msg := SQLERRM;
     END;
 
     -- 7. Если сдано — обновляем флаг
@@ -450,9 +409,11 @@ BEGIN
         WHERE student_id = v_user_id AND template_id = p_template_id;
     END IF;
 
-    -- 8. Сохраняем попытку
+    -- 8. Сохраняем попытку (ошибка — не попытка: attempt_num = NULL)
     INSERT INTO student_task_attempts (student_id, template_id, attempt_num, query, status, error_msg)
-    VALUES (v_user_id, p_template_id, v_attempt_num, p_query, v_status, v_error_msg);
+    VALUES (v_user_id, p_template_id,
+            CASE WHEN v_status = 'error' THEN NULL ELSE v_attempt_num END,
+            p_query, v_status, v_error_msg);
 
     -- 9. Возвращаем результат
     status    := v_status;

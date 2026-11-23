@@ -53,16 +53,35 @@ npm install
 |---|---|
 | `01_tables_and_data.sql` | таблицы системы и учебного курса, задания, плейсхолдеры, тестовые данные |
 | `02_generate_task.sql` | функция `generate_task` — генерация варианта задания |
-| `03_check_task.sql` | функции `check_task`, `normalize_answer`, `replace_table_name` — проверка ответа (DML / DDL / VALUE) |
+| `03_check_task.sql` | функции `check_task`, `normalize_answer`, `prepare_subquery` — проверка ответа (DML / DDL / VALUE) |
+| `04_checker_role.sql` | роль-песочница `nir_checker` и функции `checker_exec`, `checker_scalar` — SQL студента выполняется с правами только на чтение учебных таблиц и на создание объектов в своей временной схеме |
 
 ```bash
 psql -U postgres -c "CREATE DATABASE dbstud ENCODING 'UTF8' TEMPLATE template0"
 psql -U postgres -d dbstud -f sql/01_tables_and_data.sql
 psql -U postgres -d dbstud -f sql/02_generate_task.sql
 psql -U postgres -d dbstud -f sql/03_check_task.sql
+psql -U postgres -d dbstud -f sql/04_checker_role.sql
 ```
 
+Роль `nir_checker` автоматически получает чтение всех таблиц, которые создаёт тот же пользователь (новые учебные таблицы подключать не нужно). Служебные таблицы системы (`users`, `task_*`, `student_task_*`) для неё закрыты — при добавлении новой служебной таблицы допишите её в `REVOKE` в конце `01_tables_and_data.sql` и в `04_checker_role.sql`.
+
 `01_tables_and_data.sql` начинается с `DROP TABLE ... CASCADE` — повторный запуск полностью пересоздаёт данные (варианты и попытки студентов удаляются).
+
+### Вызов проверки (`check_task`) и таймаут
+
+Таймаут на выполнение SQL студента **задаёт вызывающая сторона** (API): `statement_timeout`, выставленный внутри функции, на уже идущий запрос не действует. Если время вышло, `check_task` сама прерывает запрос, возвращает `('error', 'Превышено время выполнения запроса')` и записывает это в историю; база продолжает работать.
+
+```sql
+BEGIN;
+SET LOCAL statement_timeout = '5s';   -- действует только до конца этой транзакции
+SELECT * FROM check_task(<isu>, <template_id>, '<ответ студента>');
+COMMIT;
+```
+
+Без `SET LOCAL statement_timeout` запрос студента выполняется без ограничения по времени.
+
+Попыткой считается только проверка с результатом `pass` / `fail`. Записи с `error` (запрещённая команда, ошибка в запросе, таймаут) сохраняются в истории с пустым `attempt_num` и в лимит попыток не входят.
 
 ### Подключение
 

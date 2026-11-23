@@ -32,7 +32,7 @@ async function listAnswers(filter: string) {
       u.isu AS student_isu,
       t.title AS template_title,
       COALESCE((
-        SELECT COUNT(*)::int
+        SELECT COUNT(sta.attempt_num)::int  -- только попытки; ошибки (attempt_num = NULL) не считаются
         FROM student_task_attempts sta
         WHERE sta.student_id = stv.student_id
           AND sta.template_id = stv.template_id
