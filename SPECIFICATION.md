@@ -80,8 +80,8 @@ NIR/
 
 | Таблица | Назначение |
 |---------|------------|
-| `task_templates` | Шаблон задания: `title`, `body_template`, `solution_template` |
-| `task_template_meta` | Мета: `template_id`, `difficulty` (1–5), `topic`, `tags` (`text[]`), `max_attempts` |
+| `task_templates` | Шаблон задания: `title`, `body_template`, `solution_template`, `check_template` (DDL: проверочный запрос), `setup_template` (DDL: начальный SQL — исходные таблицы и данные) |
+| `task_template_meta` | Мета: `template_id`, `difficulty` (1–5), `topic`, `tags` (`text[]`), `max_attempts`, `ddl_kind` — подтип DDL-задания: `tables` (создание таблиц и индексов) / `alter` (изменение таблиц) / `views` / `functions` (только классификация, на проверку не влияет; `NULL` для DML и VALUE) |
 | `task_placeholders` | Плейсхолдеры: имя, тип источника (`table` / `list` / `sql`), `source_value`, `source_column`, `source_filter`, `unique_within_task` |
 | `student_task_variants` | Конкретный вариант для студента: `student_id`, `template_id`, `variant` (JSONB), `body`, `solution`, `is_passed`, `created_at` |
 | `users` | Студенты: `isu`, `name` |
@@ -111,7 +111,8 @@ NIR/
 
 ### 7.2. Карточка шаблона (`/templates/[id]`, `[id]` ≠ `new`)
 
-- Поля: title, body_template, solution_template, difficulty, topic, теги (строка через запятую → массив на клиенте), max_attempts.
+- Поля: title, body_template, solution_template, setup_template и check_template (только для DDL — «Начальный SQL» и «Проверочный запрос»), difficulty, topic, теги (строка через запятую → массив на клиенте), max_attempts, подтип DDL (выпадающий список под типом задания, только для DDL).
+- В списке шаблонов подтип показывается рядом с типом; фильтр по типу включает пункты «DDL — все» и «DDL — <подтип>».
 - **Сохранить** → `PUT`; **Удалить** (с подтверждением) → `DELETE`.
 - Ссылка на варианты студентов по этому шаблону.
 

@@ -4,6 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
+  CHECK_HINT,
+  SETUP_HINT,
+  DDL_KINDS,
+  DDL_KIND_LABELS,
+  parseDdlKind,
+  type DdlKind,
   SOLUTION_HINTS,
   TASK_TYPES,
   TASK_TYPE_LABELS,
@@ -16,7 +22,10 @@ type Template = {
   title: string;
   body_template: string;
   solution_template: string;
+  check_template: string | null;
+  setup_template: string | null;
   task_type: string;
+  ddl_kind: string | null;
   difficulty: number | null;
   topic: string | null;
   tags: string[] | null;
@@ -58,7 +67,10 @@ export default function TemplateEditPage() {
   const [title, setTitle] = useState("");
   const [bodyTemplate, setBodyTemplate] = useState("");
   const [solutionTemplate, setSolutionTemplate] = useState("");
+  const [checkTemplate, setCheckTemplate] = useState("");
+  const [setupTemplate, setSetupTemplate] = useState("");
   const [taskType, setTaskType] = useState<TaskType>("DML");
+  const [ddlKind, setDdlKind] = useState<DdlKind>("tables");
   const [difficulty, setDifficulty] = useState(1);
   const [difficultyOptions, setDifficultyOptions] = useState<number[]>([]);
   const [topic, setTopic] = useState("");
@@ -89,7 +101,10 @@ export default function TemplateEditPage() {
       setTitle(t.title ?? "");
       setBodyTemplate(t.body_template ?? "");
       setSolutionTemplate(t.solution_template ?? "");
+      setCheckTemplate(t.check_template ?? "");
+      setSetupTemplate(t.setup_template ?? "");
       setTaskType(parseTaskType(t.task_type));
+      setDdlKind(parseDdlKind(t.ddl_kind));
       setDifficulty(Number(t.difficulty ?? 1));
       setTopic(t.topic ?? "");
       setTagsInput((t.tags ?? []).join(", "));
@@ -108,7 +123,10 @@ export default function TemplateEditPage() {
       setTitle("");
       setBodyTemplate("");
       setSolutionTemplate("");
+      setCheckTemplate("");
+      setSetupTemplate("");
       setTaskType("DML");
+      setDdlKind("tables");
       setDifficulty(1);
       setTopic("");
       setTagsInput("");
@@ -126,7 +144,10 @@ export default function TemplateEditPage() {
       title,
       body_template: bodyTemplate,
       solution_template: solutionTemplate,
+      check_template: taskType === "DDL" ? checkTemplate : "",
+      setup_template: taskType === "DDL" ? setupTemplate : "",
       task_type: taskType,
+      ddl_kind: taskType === "DDL" ? ddlKind : null,
       difficulty,
       topic,
       tags: parseTagsInput(tagsInput),
@@ -251,6 +272,19 @@ export default function TemplateEditPage() {
           />
         </label>
 
+        {taskType === "DDL" && (
+          <label className="block">
+            <span className="admin-label">Начальный SQL</span>
+            <textarea
+              className="admin-textarea min-h-[120px]"
+              value={setupTemplate}
+              onChange={(e) => setSetupTemplate(e.target.value)}
+              placeholder={"CREATE TABLE products (id int PRIMARY KEY, price numeric, qty int);\nINSERT INTO products VALUES (1, 100, 3), (2, 50, 10);"}
+            />
+            <span className="mt-1.5 block text-xs text-slate-500">{SETUP_HINT}</span>
+          </label>
+        )}
+
         <label className="block">
           <span className="admin-label">
             {taskType === "VALUE" ? "Правильный ответ" : "Шаблон решения"}
@@ -268,6 +302,19 @@ export default function TemplateEditPage() {
           <span className="mt-1.5 block text-xs text-slate-500">{SOLUTION_HINTS[taskType]}</span>
         </label>
 
+        {taskType === "DDL" && (
+          <label className="block">
+            <span className="admin-label">Проверочный запрос</span>
+            <textarea
+              className="admin-textarea min-h-[100px]"
+              value={checkTemplate}
+              onChange={(e) => setCheckTemplate(e.target.value)}
+              placeholder="SELECT x, calc_discount(x) FROM (VALUES (100), (0), (-5)) t(x)"
+            />
+            <span className="mt-1.5 block text-xs text-slate-500">{CHECK_HINT}</span>
+          </label>
+        )}
+
         <div className="grid gap-4 sm:grid-cols-3">
           <label className="block">
             <span className="admin-label">Тип задания</span>
@@ -282,6 +329,20 @@ export default function TemplateEditPage() {
                 </option>
               ))}
             </select>
+            {taskType === "DDL" && (
+              <select
+                className="admin-input mt-2"
+                aria-label="Подтип DDL-задания"
+                value={ddlKind}
+                onChange={(e) => setDdlKind(parseDdlKind(e.target.value))}
+              >
+                {DDL_KINDS.map((k) => (
+                  <option key={k} value={k}>
+                    {DDL_KIND_LABELS[k]}
+                  </option>
+                ))}
+              </select>
+            )}
           </label>
 
           <label className="block">

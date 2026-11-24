@@ -3,12 +3,20 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCreatedFlash } from "@/lib/useCreatedFlash";
-import { TASK_TYPES, TASK_TYPE_BADGE, parseTaskType } from "@/lib/taskTypes";
+import {
+  DDL_KINDS,
+  DDL_KIND_LABELS,
+  TASK_TYPES,
+  TASK_TYPE_BADGE,
+  parseDdlKind,
+  parseTaskType,
+} from "@/lib/taskTypes";
 
 type Row = {
   id: string;
   title: string;
   task_type: string;
+  ddl_kind: string | null;
   difficulty: number | null;
   topic: string | null;
   max_attempts: number | null;
@@ -38,7 +46,9 @@ function sortTemplates(rows: Row[], key: SortKey, dir: SortDir): Row[] {
         });
         break;
       case "task_type":
-        cmp = (a.task_type ?? "").localeCompare(b.task_type ?? "");
+        cmp =
+          (a.task_type ?? "").localeCompare(b.task_type ?? "") ||
+          (a.ddl_kind ?? "").localeCompare(b.ddl_kind ?? "");
         break;
       case "topic":
         cmp = (a.topic ?? "").localeCompare(b.topic ?? "", "ru", {
@@ -102,7 +112,12 @@ export default function TemplatesPage() {
     return rows.filter((r) => {
       if (searchTitle && !r.title.toLowerCase().includes(searchTitle.toLowerCase())) return false;
       if (filterDifficulty && String(r.difficulty) !== filterDifficulty) return false;
-      if (filterTaskType && r.task_type !== filterTaskType) return false;
+      if (filterTaskType) {
+        // значение фильтра: "DML" / "VALUE" / "DDL" (все DDL) / "DDL:<подтип>"
+        const [type, kind] = filterTaskType.split(":");
+        if (r.task_type !== type) return false;
+        if (kind && r.ddl_kind !== kind) return false;
+      }
       if (filterTopic && r.topic !== filterTopic) return false;
       return true;
     });
@@ -197,11 +212,18 @@ export default function TemplatesPage() {
           onChange={(e) => setFilterTaskType(e.target.value)}
         >
           <option value="">Все типы</option>
-          {TASK_TYPES.map((t) => (
+          {TASK_TYPES.flatMap((t) => [
             <option key={t} value={t}>
-              {t}
-            </option>
-          ))}
+              {t === "DDL" ? "DDL — все" : t}
+            </option>,
+            ...(t === "DDL"
+              ? DDL_KINDS.map((k) => (
+                  <option key={`DDL:${k}`} value={`DDL:${k}`}>
+                    {`DDL — ${DDL_KIND_LABELS[k]}`}
+                  </option>
+                ))
+              : []),
+          ])}
         </select>
         <select
           className="admin-input"
@@ -288,6 +310,11 @@ export default function TemplatesPage() {
                     <span className={`inline-block rounded px-1.5 py-0.5 text-xs font-semibold ${TASK_TYPE_BADGE[parseTaskType(r.task_type)]}`}>
                       {r.task_type}
                     </span>
+                    {r.task_type === "DDL" && r.ddl_kind && (
+                      <span className="ml-1.5 text-xs text-slate-500">
+                        {DDL_KIND_LABELS[parseDdlKind(r.ddl_kind)]}
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-3.5 text-slate-600 tabular-nums">
                     {r.difficulty ?? "—"}

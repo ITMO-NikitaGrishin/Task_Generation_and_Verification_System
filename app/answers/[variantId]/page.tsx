@@ -11,6 +11,8 @@ type VariantDetail = {
   template_id: string;
   body: string | null;
   solution: string | null;
+  check_sql: string | null;
+  setup_sql: string | null;
   variant: unknown;
   is_passed: boolean;
   created_at: string | null;
@@ -146,6 +148,26 @@ export default function AnswerVariantDetailPage() {
             {variant.solution ?? "—"}
           </pre>
         </div>
+        {variant.setup_sql && (
+          <div>
+            <h2 className="admin-label mb-2 normal-case tracking-normal text-slate-500">
+              Начальный SQL (из варианта)
+            </h2>
+            <pre className="whitespace-pre-wrap rounded-xl border border-slate-200/90 bg-slate-50/80 p-4 font-mono text-xs text-slate-800 shadow-inner">
+              {variant.setup_sql}
+            </pre>
+          </div>
+        )}
+        {variant.check_sql && (
+          <div>
+            <h2 className="admin-label mb-2 normal-case tracking-normal text-slate-500">
+              Проверочный запрос (из варианта)
+            </h2>
+            <pre className="whitespace-pre-wrap rounded-xl border border-slate-200/90 bg-slate-50/80 p-4 font-mono text-xs text-slate-800 shadow-inner">
+              {variant.check_sql}
+            </pre>
+          </div>
+        )}
         <div>
           <h2 className="admin-label mb-2 normal-case tracking-normal text-slate-500">
             Вариант (JSON)

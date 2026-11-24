@@ -24,6 +24,8 @@ CREATE TABLE task_templates (
     title             TEXT NOT NULL,
     body_template     TEXT NOT NULL,
     solution_template TEXT,
+    check_template    TEXT,           -- DDL: проверочный запрос (SELECT), результат сравнивается со студентом
+    setup_template    TEXT,           -- DDL: начальный SQL (исходные таблицы и данные) — выполняется до решения
     task_type         TEXT NOT NULL DEFAULT 'DML'
                       CHECK (task_type IN ('DML', 'DDL', 'VALUE'))
 );
@@ -38,7 +40,9 @@ CREATE TABLE task_template_meta (
     difficulty   SMALLINT,
     topic        TEXT,
     tags         TEXT[],
-    max_attempts SMALLINT NOT NULL DEFAULT 3
+    max_attempts SMALLINT NOT NULL DEFAULT 3,
+    -- подтип DDL-задания (только классификация, на проверку не влияет); NULL для DML/VALUE
+    ddl_kind     TEXT CHECK (ddl_kind IN ('tables', 'alter', 'views', 'functions'))
 );
 
 -- =====================================================
@@ -66,6 +70,8 @@ CREATE TABLE student_task_variants (
     variant     JSONB  NOT NULL,
     body        TEXT   NOT NULL,
     solution    TEXT,
+    check_sql   TEXT,               -- проверочный запрос с подставленными плейсхолдерами
+    setup_sql   TEXT,               -- начальный SQL с подставленными плейсхолдерами
     is_passed   BOOLEAN NOT NULL DEFAULT FALSE,
     created_at  TIMESTAMP NOT NULL DEFAULT now(),
     CONSTRAINT uq_student_template
@@ -487,6 +493,11 @@ SELECT id, 8, 'Агрегатные функции', ARRAY['AVG', 'ROUND', 'GROU
 
 INSERT INTO task_template_meta (template_id, difficulty, topic, tags, max_attempts)
 SELECT id, 3, 'DDL — создание таблиц', ARRAY['CREATE TABLE', 'DDL', 'constraints'], 3 FROM task_templates WHERE title = 'Создание таблицы bank_account';
+
+-- Подтип DDL-заданий: все задания из этого набора — на создание таблиц
+UPDATE task_template_meta m SET ddl_kind = 'tables'
+FROM task_templates t
+WHERE t.id = m.template_id AND t.task_type = 'DDL' AND m.ddl_kind IS NULL;
 
 -- =====================================================
 -- ПЛЕЙСХОЛДЕРЫ

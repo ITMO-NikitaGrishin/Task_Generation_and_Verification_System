@@ -18,6 +18,8 @@ export async function GET(_request: Request, context: Ctx) {
         stv.template_id,
         stv.body,
         stv.solution,
+        stv.check_sql,
+        stv.setup_sql,
         stv.variant,
         stv.is_passed,
         stv.created_at,

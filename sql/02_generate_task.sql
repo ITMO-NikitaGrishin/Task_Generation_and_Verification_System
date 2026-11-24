@@ -18,6 +18,8 @@ DECLARE
     v_user_id       bigint;
     v_task_body     text;
     v_solution      text;
+    v_check_sql     text;
+    v_setup_sql     text;
 BEGIN
     -- 0. Получаем user_id по isu
     SELECT id INTO v_user_id
@@ -157,9 +159,27 @@ BEGIN
         END LOOP;
     END IF;
 
+    -- 8a. Подставляем значения в проверочный запрос (DDL: вызовы функций и т.п.)
+    v_check_sql := v_template.check_template;
+    IF v_check_sql IS NOT NULL THEN
+        FOR v_placeholders IN SELECT * FROM jsonb_each_text(v_generated)
+        LOOP
+            v_check_sql := replace(v_check_sql, '{' || v_placeholders.key || '}', v_placeholders.value);
+        END LOOP;
+    END IF;
+
+    -- 8b. Подставляем значения в начальный SQL (DDL: исходные таблицы и данные)
+    v_setup_sql := v_template.setup_template;
+    IF v_setup_sql IS NOT NULL THEN
+        FOR v_placeholders IN SELECT * FROM jsonb_each_text(v_generated)
+        LOOP
+            v_setup_sql := replace(v_setup_sql, '{' || v_placeholders.key || '}', v_placeholders.value);
+        END LOOP;
+    END IF;
+
     -- 9. Сохраняем
-    INSERT INTO student_task_variants (student_id, template_id, variant, body, solution)
-    VALUES (v_user_id, p_template_id, v_generated, v_task_body, v_solution)
+    INSERT INTO student_task_variants (student_id, template_id, variant, body, solution, check_sql, setup_sql)
+    VALUES (v_user_id, p_template_id, v_generated, v_task_body, v_solution, v_check_sql, v_setup_sql)
     ON CONFLICT (student_id, template_id) DO NOTHING;
 
     -- 10. Возвращаем

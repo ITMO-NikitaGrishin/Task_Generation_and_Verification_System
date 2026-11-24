@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { nullIfEmpty, nullIfEmptyTags } from "@/lib/emptyToNull";
 import { pool } from "@/lib/db";
-import { parseTaskType } from "@/lib/taskTypes";
+import { parseDdlKind, parseTaskType } from "@/lib/taskTypes";
 
 type Ctx = { params: { id: string } };
 
@@ -19,7 +19,10 @@ export async function GET(_request: Request, context: Ctx) {
         t.title,
         t.body_template,
         t.solution_template,
+        t.check_template,
+        t.setup_template,
         t.task_type,
+        m.ddl_kind,
         m.difficulty,
         m.topic,
         m.tags,
@@ -43,7 +46,10 @@ type UpdateBody = {
   title?: string;
   body_template?: string;
   solution_template?: string;
+  check_template?: string;
+  setup_template?: string;
   task_type?: string;
+  ddl_kind?: string;
   difficulty?: number;
   topic?: string;
   tags?: string[];
@@ -71,7 +77,10 @@ export async function PUT(request: Request, context: Ctx) {
 
   const bodyTemplate = nullIfEmpty(body.body_template ?? null) ?? "";
   const solutionTemplate = nullIfEmpty(body.solution_template ?? null) ?? "";
+  const checkTemplate = nullIfEmpty(body.check_template ?? null);
+  const setupTemplate = nullIfEmpty(body.setup_template ?? null);
   const taskType = parseTaskType(body.task_type);
+  const ddlKind = taskType === "DDL" ? parseDdlKind(body.ddl_kind) : null;
   const difficulty = body.difficulty ?? 1;
   const topic = nullIfEmpty(body.topic ?? null);
   const tags = nullIfEmptyTags(body.tags) ?? [];
@@ -82,9 +91,10 @@ export async function PUT(request: Request, context: Ctx) {
     await client.query("BEGIN");
     const upd = await client.query(
       `UPDATE task_templates
-       SET title = $1, body_template = $2, solution_template = $3, task_type = $4
-       WHERE id = $5`,
-      [title, bodyTemplate, solutionTemplate, taskType, tid],
+       SET title = $1, body_template = $2, solution_template = $3, task_type = $4,
+           check_template = $5, setup_template = $6
+       WHERE id = $7`,
+      [title, bodyTemplate, solutionTemplate, taskType, checkTemplate, setupTemplate, tid],
     );
     if (upd.rowCount === 0) {
       await client.query("ROLLBACK");
@@ -93,15 +103,15 @@ export async function PUT(request: Request, context: Ctx) {
 
     const metaUpd = await client.query(
       `UPDATE task_template_meta
-       SET difficulty = $1, topic = $2, tags = $3::text[], max_attempts = $4
-       WHERE template_id = $5`,
-      [difficulty, topic, tags, maxAttempts, tid],
+       SET difficulty = $1, topic = $2, tags = $3::text[], max_attempts = $4, ddl_kind = $5
+       WHERE template_id = $6`,
+      [difficulty, topic, tags, maxAttempts, ddlKind, tid],
     );
     if (metaUpd.rowCount === 0) {
       await client.query(
-        `INSERT INTO task_template_meta (template_id, difficulty, topic, tags, max_attempts)
-         VALUES ($1, $2, $3, $4::text[], $5)`,
-        [tid, difficulty, topic, tags, maxAttempts],
+        `INSERT INTO task_template_meta (template_id, difficulty, topic, tags, max_attempts, ddl_kind)
+         VALUES ($1, $2, $3, $4::text[], $5, $6)`,
+        [tid, difficulty, topic, tags, maxAttempts, ddlKind],
       );
     }
     await client.query("COMMIT");
