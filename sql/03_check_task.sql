@@ -63,6 +63,19 @@ DECLARE
     v_task_type         text;
     v_student_sql       text;   -- запрос студента, подготовленный для подзапроса
     v_solution_sql      text;   -- эталон, подготовленный для подзапроса
+    -- «Отпечаток» результата запроса: md5 от отсортированного набора строк,
+    -- каждая строка — JSON с ключами по алфавиту. Порядок строк и столбцов не важен,
+    -- дубликаты и имена столбцов учитываются. %s — текст запроса.
+    v_hash_tpl          text := $q$
+                SELECT md5(string_agg(norm::text, ',' ORDER BY norm::text))
+                FROM (
+                    SELECT (
+                        SELECT jsonb_object_agg(key, value ORDER BY key)
+                        FROM jsonb_each(row_to_json(t)::jsonb)
+                    ) AS norm
+                    FROM (%s) t
+                ) sub
+            $q$;
     -- DML
     v_student_hash      text;
     v_solution_hash     text;
@@ -74,6 +87,9 @@ DECLARE
     v_tables_differ     boolean;
     v_diff_msg          text;
     v_ddl_done          boolean := false;  -- сравнение DDL действительно завершено (защита от поддельного NIR01)
+    v_student_views     text[] := '{}';    -- результаты представлений студента: 'имя: хеш'
+    v_solution_views    text[] := '{}';    -- результаты представлений эталона
+    v_rel               record;
     v_forbidden         text[] := ARRAY['drop','delete','update','insert','truncate','alter','grant','revoke'];
     v_word              text;
     -- VALUE
@@ -168,28 +184,10 @@ BEGIN
         IF v_task_type = 'DML' THEN
 
             -- Запрос студента — с правами роли-песочницы nir_checker (см. 04_checker_role.sql)
-            v_student_hash := public.checker_scalar(format($q$
-                SELECT md5(string_agg(norm::text, ',' ORDER BY norm::text))
-                FROM (
-                    SELECT (
-                        SELECT jsonb_object_agg(key, value ORDER BY key)
-                        FROM jsonb_each(row_to_json(t)::jsonb)
-                    ) AS norm
-                    FROM (%s) t
-                ) sub
-            $q$, v_student_sql));
+            v_student_hash := public.checker_scalar(format(v_hash_tpl, v_student_sql));
 
             -- Эталон — с обычными правами
-            EXECUTE format($q$
-                SELECT md5(string_agg(norm::text, ',' ORDER BY norm::text))
-                FROM (
-                    SELECT (
-                        SELECT jsonb_object_agg(key, value ORDER BY key)
-                        FROM jsonb_each(row_to_json(t)::jsonb)
-                    ) AS norm
-                    FROM (%s) t
-                ) sub
-            $q$, v_solution_sql) INTO v_solution_hash;
+            EXECUTE format(v_hash_tpl, v_solution_sql) INTO v_solution_hash;
 
             IF v_student_hash IS NOT DISTINCT FROM v_solution_hash THEN
                 v_status    := 'pass';
@@ -209,6 +207,9 @@ BEGIN
             -- В конце блок намеренно завершается исключением DDL_DONE (SQLSTATE NIR01):
             -- откатывается всё, что создали студент и эталон (в т.ч. объекты вне схем),
             -- а вычисленные значения переменных сохраняются.
+            -- search_path на время выполнения: «временная схема, public».
+            -- Новые объекты создаются в первой схеме (временной), а учебные таблицы из public
+            -- доступны без указания схемы (FROM students). Писать в public песочница не может.
             v_student_schema  := 'chk_s_' || pg_backend_pid();
             v_solution_schema := 'chk_e_' || pg_backend_pid();
             v_old_search_path := current_setting('search_path');
@@ -217,13 +218,30 @@ BEGIN
                 -- Студент
                 EXECUTE format('CREATE SCHEMA %I', v_student_schema);
                 EXECUTE format('GRANT USAGE, CREATE ON SCHEMA %I TO nir_checker', v_student_schema);
-                PERFORM set_config('search_path', quote_ident(v_student_schema), true);
+                PERFORM set_config('search_path', quote_ident(v_student_schema) || ', public', true);
                 PERFORM public.checker_exec(p_query);
+
+                -- Результаты представлений студента. Читаются через песочницу (функции внутри
+                -- представления выполняются с правами читающего) и ДО создания схемы эталона —
+                -- чтобы код студента не мог подсмотреть результат эталона.
+                FOR v_rel IN
+                    SELECT c.relname::text AS name
+                    FROM pg_catalog.pg_class c
+                    JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+                    WHERE n.nspname = v_student_schema AND c.relkind IN ('v', 'm')
+                LOOP
+                    v_student_views := v_student_views || (v_rel.name || ': ' || COALESCE(
+                        public.checker_scalar(format(v_hash_tpl,
+                            format('SELECT * FROM %I.%I', v_student_schema, v_rel.name))),
+                        'нет строк'));
+                END LOOP;
 
                 -- Эталон
                 PERFORM set_config('search_path', v_old_search_path, true);
                 EXECUTE format('CREATE SCHEMA %I', v_solution_schema);
-                PERFORM set_config('search_path', quote_ident(v_solution_schema), true);
+                -- По ALTER DEFAULT PRIVILEGES песочница получает доступ к новым схемам — к эталону закрываем
+                EXECUTE format('REVOKE ALL ON SCHEMA %I FROM nir_checker', v_solution_schema);
+                PERFORM set_config('search_path', quote_ident(v_solution_schema) || ', public', true);
                 BEGIN
                     EXECUTE v_solution;
                 EXCEPTION WHEN OTHERS THEN
@@ -232,29 +250,57 @@ BEGIN
 
                 PERFORM set_config('search_path', v_old_search_path, true);
 
-                -- Таблицы, которые должны быть по эталону
+                -- Результаты представлений эталона (код преподавателя — с обычными правами)
+                FOR v_rel IN
+                    SELECT c.relname::text AS name
+                    FROM pg_catalog.pg_class c
+                    JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+                    WHERE n.nspname = v_solution_schema AND c.relkind IN ('v', 'm')
+                LOOP
+                    EXECUTE format(v_hash_tpl, format('SELECT * FROM %I.%I', v_solution_schema, v_rel.name))
+                    INTO v_expected;
+                    v_solution_views := v_solution_views || (v_rel.name || ': ' || COALESCE(v_expected, 'нет строк'));
+                END LOOP;
+                v_expected := NULL;
+
+                -- Таблицы и представления, которые должны быть по эталону
                 SELECT string_agg(c.relname::text, ', ' ORDER BY c.relname)
                 INTO v_expected_tables
                 FROM pg_catalog.pg_class c
                 JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-                WHERE n.nspname = v_solution_schema AND c.relkind IN ('r', 'p');
+                WHERE n.nspname = v_solution_schema AND c.relkind IN ('r', 'p', 'v', 'm');
 
                 IF v_expected_tables IS NULL THEN
-                    RAISE EXCEPTION 'Эталонное решение задания id = % не создаёт ни одной таблицы', p_template_id;
+                    RAISE EXCEPTION 'Эталонное решение задания id = % не создаёт ни одной таблицы или представления', p_template_id;
                 END IF;
 
                 -- Описание объектов обеих схем в виде строк (имена схем и индексов не участвуют):
-                --   таблица      — имя;
-                --   столбец      — таблица.столбец (тип NOT NULL);
+                --   таблица / представление / материализованное представление — имя;
+                --   столбец      — таблица.столбец (тип NOT NULL), также для представлений;
+                --   результат представления — имя: хеш результата SELECT * (см. v_hash_tpl);
                 --   индекс       — таблица: PRIMARY KEY / UNIQUE / INDEX [USING метод] (столбцы) [WHERE ...];
                 --   внешний ключ — таблица (столбцы) -> таблица (столбцы) [ON DELETE ...] [ON UPDATE ...].
                 -- Сравнение через EXCEPT ALL: учитываются и дубликаты (например, два одинаковых индекса).
                 WITH obj(sch, kind, descr) AS (
-                    SELECT n.nspname::text, 'таблица'::text, c.relname::text
+                    SELECT n.nspname::text,
+                           CASE c.relkind WHEN 'v' THEN 'представление'
+                                          WHEN 'm' THEN 'материализованное представление'
+                                          ELSE 'таблица' END::text,
+                           c.relname::text
                     FROM pg_catalog.pg_class c
                     JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
                     WHERE n.nspname IN (v_student_schema, v_solution_schema)
-                      AND c.relkind IN ('r', 'p')
+                      AND c.relkind IN ('r', 'p', 'v', 'm')
+
+                    UNION ALL
+
+                    SELECT v_student_schema, 'результат представления', x
+                    FROM pg_catalog.unnest(v_student_views) x
+
+                    UNION ALL
+
+                    SELECT v_solution_schema, 'результат представления', x
+                    FROM pg_catalog.unnest(v_solution_views) x
 
                     UNION ALL
 
@@ -267,7 +313,7 @@ BEGIN
                     JOIN pg_catalog.pg_class c     ON c.oid = a.attrelid
                     JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
                     WHERE n.nspname IN (v_student_schema, v_solution_schema)
-                      AND c.relkind IN ('r', 'p')
+                      AND c.relkind IN ('r', 'p', 'v', 'm')
                       AND a.attnum > 0 AND NOT a.attisdropped
 
                     UNION ALL
@@ -337,19 +383,21 @@ BEGIN
                 )
                 SELECT
                     pg_catalog.string_agg(msg, '; ' ORDER BY msg),
-                    COALESCE(bool_or(kind = 'таблица'), false)
+                    COALESCE(bool_or(kind IN ('таблица', 'представление', 'материализованное представление')), false)
                 INTO v_diff_msg, v_tables_differ
                 FROM (
                     SELECT kind, 'отсутствует ' || kind || ' ' || descr AS msg FROM missing
                     UNION ALL
                     SELECT kind,
-                           CASE WHEN kind = 'таблица' THEN 'лишняя ' ELSE 'лишний ' END || kind || ' ' || descr
+                           CASE WHEN kind = 'таблица' THEN 'лишняя '
+                                WHEN kind LIKE '%представление' THEN 'лишнее '
+                                ELSE 'лишний ' END || kind || ' ' || descr
                     FROM extra
                 ) diffs;
 
                 IF v_tables_differ THEN
                     v_status    := 'fail';
-                    v_error_msg := format('Набор таблиц не совпадает: ожидаются таблицы %s, проверь своё решение',
+                    v_error_msg := format('Набор таблиц и представлений не совпадает: ожидаются %s, проверь своё решение',
                                           v_expected_tables);
                 ELSIF v_diff_msg IS NULL THEN
                     v_status    := 'pass';
