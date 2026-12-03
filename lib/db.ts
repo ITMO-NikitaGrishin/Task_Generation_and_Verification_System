@@ -25,7 +25,10 @@ function createPool(): Pool {
 
   const config: PoolConfig = {
     connectionString: url,
-    max: 10,
+    // Размер пула и ожидание свободного подключения настраиваются для нагрузочного теста
+    // (load-test/README.md). По умолчанию — 10 подключений, ждать без ограничения.
+    max: Number(process.env.PG_POOL_MAX ?? 10),
+    connectionTimeoutMillis: Number(process.env.PG_POOL_WAIT_MS ?? 0),
   };
 
   if (!isLocalDatabase(url)) {

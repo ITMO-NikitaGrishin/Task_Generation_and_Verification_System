@@ -1,0 +1,167 @@
+{
+  "at": "2026-12-01T09:18:44.332Z",
+  "label": "после исправления",
+  "trials": 100,
+  "report": [
+    {
+      "mode": "http",
+      "scenario": "gen x2",
+      "trials": 100,
+      "bad": 0,
+      "outcomes": {
+        "сохранённый вариант | сохранённый вариант": 100
+      },
+      "problems": {}
+    },
+    {
+      "mode": "http",
+      "scenario": "gen x5",
+      "trials": 100,
+      "bad": 0,
+      "outcomes": {
+        "сохранённый вариант | сохранённый вариант | сохранённый вариант | сохранённый вариант | сохранённый вариант": 100
+      },
+      "problems": {}
+    },
+    {
+      "mode": "http",
+      "scenario": "wrong x2 DML",
+      "trials": 100,
+      "bad": 0,
+      "outcomes": {
+        "fail | fail": 100
+      },
+      "problems": {}
+    },
+    {
+      "mode": "http",
+      "scenario": "wrong x2 DDL",
+      "trials": 100,
+      "bad": 0,
+      "outcomes": {
+        "fail | fail": 100
+      },
+      "problems": {}
+    },
+    {
+      "mode": "http",
+      "scenario": "wrong x5 DML",
+      "trials": 100,
+      "bad": 0,
+      "outcomes": {
+        "error: Превышено максимальное количество попыток (3) | error: Превышено максимальное количество попыток (3) | fail | fail | fail": 100
+      },
+      "problems": {}
+    },
+    {
+      "mode": "http",
+      "scenario": "wrong x5 DDL",
+      "trials": 100,
+      "bad": 0,
+      "outcomes": {
+        "error: Превышено максимальное количество попыток (3) | error: Превышено максимальное количество попыток (3) | fail | fail | fail": 100
+      },
+      "problems": {}
+    },
+    {
+      "mode": "http",
+      "scenario": "pass x2 DML",
+      "trials": 100,
+      "bad": 0,
+      "outcomes": {
+        "error: Задание уже сдано | pass": 100
+      },
+      "problems": {}
+    },
+    {
+      "mode": "http",
+      "scenario": "pass x2 DDL",
+      "trials": 100,
+      "bad": 0,
+      "outcomes": {
+        "error: Задание уже сдано | pass": 100
+      },
+      "problems": {}
+    },
+    {
+      "mode": "db",
+      "scenario": "gen x2",
+      "trials": 100,
+      "bad": 0,
+      "outcomes": {
+        "сохранённый вариант | сохранённый вариант": 100
+      },
+      "problems": {}
+    },
+    {
+      "mode": "db",
+      "scenario": "gen x5",
+      "trials": 100,
+      "bad": 0,
+      "outcomes": {
+        "сохранённый вариант | сохранённый вариант | сохранённый вариант | сохранённый вариант | сохранённый вариант": 100
+      },
+      "problems": {}
+    },
+    {
+      "mode": "db",
+      "scenario": "wrong x2 DML",
+      "trials": 100,
+      "bad": 0,
+      "outcomes": {
+        "fail | fail": 100
+      },
+      "problems": {}
+    },
+    {
+      "mode": "db",
+      "scenario": "wrong x2 DDL",
+      "trials": 100,
+      "bad": 0,
+      "outcomes": {
+        "fail | fail": 100
+      },
+      "problems": {}
+    },
+    {
+      "mode": "db",
+      "scenario": "wrong x5 DML",
+      "trials": 100,
+      "bad": 0,
+      "outcomes": {
+        "error: Превышено максимальное количество попыток (3) | error: Превышено максимальное количество попыток (3) | fail | fail | fail": 100
+      },
+      "problems": {}
+    },
+    {
+      "mode": "db",
+      "scenario": "wrong x5 DDL",
+      "trials": 100,
+      "bad": 0,
+      "outcomes": {
+        "error: Превышено максимальное количество попыток (3) | error: Превышено максимальное количество попыток (3) | fail | fail | fail": 100
+      },
+      "problems": {}
+    },
+    {
+      "mode": "db",
+      "scenario": "pass x2 DML",
+      "trials": 100,
+      "bad": 0,
+      "outcomes": {
+        "error: Задание уже сдано | pass": 100
+      },
+      "problems": {}
+    },
+    {
+      "mode": "db",
+      "scenario": "pass x2 DDL",
+      "trials": 100,
+      "bad": 0,
+      "outcomes": {
+        "error: Задание уже сдано | pass": 100
+      },
+      "problems": {}
+    }
+  ]
+}

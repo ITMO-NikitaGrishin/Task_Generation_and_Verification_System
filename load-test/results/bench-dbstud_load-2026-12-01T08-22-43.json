@@ -1,0 +1,327 @@
+{
+  "db": "dbstud_load",
+  "at": "2026-12-01T08:22:43.554Z",
+  "info": {
+    "users": "1000004",
+    "templates": 1000,
+    "variants": "9943312",
+    "attempts": "21750538",
+    "size": "11 GB"
+  },
+  "results": [
+    {
+      "name": "generate_task: новый вариант",
+      "group": "student",
+      "n": 30,
+      "avg": 0.6076933333333349,
+      "p50": 0.3183999999999969,
+      "p95": 1.8857999999999606,
+      "max": 5.3718000000000075,
+      "statuses": {
+        "ok": 30
+      },
+      "seq_scans": {
+        "task_placeholders": {
+          "seq_scan": 30,
+          "seq_rows": 270
+        }
+      }
+    },
+    {
+      "name": "generate_task: уже выдан",
+      "group": "student",
+      "n": 30,
+      "avg": 0.16041333333334554,
+      "p50": 0.1530999999999949,
+      "p95": 0.27930000000003474,
+      "max": 0.32360000000005584,
+      "statuses": {
+        "ok": 30
+      },
+      "seq_scans": {}
+    },
+    {
+      "name": "check_task DML: ошибка в запросе",
+      "group": "student",
+      "n": 10,
+      "avg": 1.09763999999999,
+      "p50": 0.4920999999999367,
+      "p95": 7.1077000000000226,
+      "max": 7.1077000000000226,
+      "statuses": {
+        "error: ошибка синтаксиса (примерное положение: ": 10
+      },
+      "seq_scans": {}
+    },
+    {
+      "name": "check_task DML: неверно (fail)",
+      "group": "student",
+      "n": 10,
+      "avg": 0.8150200000000041,
+      "p50": 0.5848999999999478,
+      "p95": 2.175000000000068,
+      "max": 2.175000000000068,
+      "statuses": {
+        "fail": 10
+      },
+      "seq_scans": {}
+    },
+    {
+      "name": "check_task DML: верно (pass)",
+      "group": "student",
+      "n": 10,
+      "avg": 0.7415900000000193,
+      "p50": 0.5214999999999463,
+      "p95": 2.3343000000000984,
+      "max": 2.3343000000000984,
+      "statuses": {
+        "pass": 10
+      },
+      "seq_scans": {}
+    },
+    {
+      "name": "check_task DML: уже сдано",
+      "group": "student",
+      "n": 10,
+      "avg": 0.32756999999994607,
+      "p50": 0.24349999999981264,
+      "p95": 0.8591999999998734,
+      "max": 0.8591999999998734,
+      "statuses": {
+        "error: Задание уже сдано": 10
+      },
+      "seq_scans": {}
+    },
+    {
+      "name": "check_task DDL: ошибка в запросе",
+      "group": "student",
+      "n": 10,
+      "avg": 1.8023199999999862,
+      "p50": 0.7789999999999964,
+      "p95": 10.864299999999957,
+      "max": 10.864299999999957,
+      "statuses": {
+        "error: ошибка синтаксиса (примерное положение: ": 10
+      },
+      "seq_scans": {}
+    },
+    {
+      "name": "check_task DDL: неверно (fail)",
+      "group": "student",
+      "n": 10,
+      "avg": 9.931500000000028,
+      "p50": 8.747299999999996,
+      "p95": 18.10480000000007,
+      "max": 18.10480000000007,
+      "statuses": {
+        "fail": 10
+      },
+      "seq_scans": {}
+    },
+    {
+      "name": "check_task DDL: верно (pass)",
+      "group": "student",
+      "n": 10,
+      "avg": 8.29075999999991,
+      "p50": 7.956699999999955,
+      "p95": 14.66619999999989,
+      "max": 14.66619999999989,
+      "statuses": {
+        "pass": 10
+      },
+      "seq_scans": {}
+    },
+    {
+      "name": "check_task DDL: уже сдано",
+      "group": "student",
+      "n": 10,
+      "avg": 0.3469299999999976,
+      "p50": 0.20920000000000982,
+      "p95": 1.2854999999999563,
+      "max": 1.2854999999999563,
+      "statuses": {
+        "error: Задание уже сдано": 10
+      },
+      "seq_scans": {}
+    },
+    {
+      "name": "check_task VALUE: ошибка в запросе",
+      "group": "student",
+      "n": 10,
+      "avg": 0.9427400000000035,
+      "p50": 0.68100000000004,
+      "p95": 2.999499999999898,
+      "max": 2.999499999999898,
+      "statuses": {
+        "fail": 10
+      },
+      "seq_scans": {}
+    },
+    {
+      "name": "check_task VALUE: неверно (fail)",
+      "group": "student",
+      "n": 10,
+      "avg": 0.5932600000001003,
+      "p50": 0.6462999999998829,
+      "p95": 0.8562000000001717,
+      "max": 0.8562000000001717,
+      "statuses": {
+        "fail": 10
+      },
+      "seq_scans": {}
+    },
+    {
+      "name": "check_task VALUE: верно (pass)",
+      "group": "student",
+      "n": 10,
+      "avg": 0.6905400000000554,
+      "p50": 0.5464000000001761,
+      "p95": 1.2807000000002517,
+      "max": 1.2807000000002517,
+      "statuses": {
+        "pass": 10
+      },
+      "seq_scans": {}
+    },
+    {
+      "name": "check_task VALUE: уже сдано",
+      "group": "student",
+      "n": 10,
+      "avg": 0.28171000000002094,
+      "p50": 0.22979999999961365,
+      "p95": 0.5223000000000866,
+      "max": 0.5223000000000866,
+      "statuses": {
+        "error: Задание уже сдано": 10
+      },
+      "seq_scans": {}
+    },
+    {
+      "name": "GET /api/templates",
+      "group": "admin",
+      "n": 3,
+      "avg": 37810.5,
+      "p50": 37712.161,
+      "p95": 38354.135,
+      "max": 38354.135,
+      "statuses": {
+        "ok": 3
+      },
+      "seq_scans": {
+        "student_task_variants": {
+          "seq_scan": 3,
+          "seq_rows": 29810463
+        },
+        "task_templates": {
+          "seq_scan": 3,
+          "seq_rows": 3000
+        }
+      },
+      "rows_returned": 1000
+    },
+    {
+      "name": "GET /api/answers?filter=all",
+      "group": "admin",
+      "n": 3,
+      "avg": 188073.67833333334,
+      "p50": 188817.88199999998,
+      "p95": 190185.846,
+      "max": 190185.846,
+      "statuses": {
+        "ok": 3
+      },
+      "seq_scans": {},
+      "rows_returned": 9936821
+    },
+    {
+      "name": "GET /api/templates/[id]/variants",
+      "group": "admin",
+      "n": 10,
+      "avg": 122.8067,
+      "p50": 114.90599999999999,
+      "p95": 141.281,
+      "max": 141.281,
+      "statuses": {
+        "ok": 10
+      },
+      "seq_scans": {
+        "users": {
+          "seq_scan": 30,
+          "seq_rows": 10000040
+        }
+      },
+      "rows_returned": 9793
+    },
+    {
+      "name": "GET /api/answers/[variantId]/attempts",
+      "group": "admin",
+      "n": 10,
+      "avg": 0.6759999999999999,
+      "p50": 0.33999999999999997,
+      "p95": 3.7889999999999997,
+      "max": 3.7889999999999997,
+      "statuses": {
+        "ok": 10
+      },
+      "seq_scans": {},
+      "rows_returned": 3
+    },
+    {
+      "name": "GET /api/placeholders",
+      "group": "admin",
+      "n": 3,
+      "avg": 0.21733333333333335,
+      "p50": 0.11000000000000001,
+      "p95": 0.444,
+      "max": 0.444,
+      "statuses": {
+        "ok": 3
+      },
+      "seq_scans": {
+        "task_placeholders": {
+          "seq_scan": 3,
+          "seq_rows": 27
+        }
+      },
+      "rows_returned": 9
+    }
+  ],
+  "functions": [
+    {
+      "funcname": "check_task",
+      "calls": "132",
+      "total_ms": "340.5",
+      "self_avg_ms": "2.18"
+    },
+    {
+      "funcname": "generate_task",
+      "calls": "5060",
+      "total_ms": "278.4",
+      "self_avg_ms": "0.06"
+    },
+    {
+      "funcname": "checker_exec",
+      "calls": "31",
+      "total_ms": "38.7",
+      "self_avg_ms": "1.25"
+    },
+    {
+      "funcname": "checker_scalar",
+      "calls": "50",
+      "total_ms": "11.5",
+      "self_avg_ms": "0.22"
+    },
+    {
+      "funcname": "prepare_subquery",
+      "calls": "224",
+      "total_ms": "1.4",
+      "self_avg_ms": "0.01"
+    },
+    {
+      "funcname": "normalize_answer",
+      "calls": "66",
+      "total_ms": "1.0",
+      "self_avg_ms": "0.02"
+    }
+  ]
+}
