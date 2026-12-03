@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { AppSidebar } from "@/components/AppSidebar";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Админка заданий БД",
-  description: "Управление шаблонами и плейсхолдерами",
+  title: "Задания по базам данных",
+  description: "Админка заданий и страница студента",
 };
 
+/** Корневой layout: общий для админки (app/(admin)) и страницы студента (app/(student)). */
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -14,14 +14,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ru">
-      <body className="min-h-screen text-slate-800 antialiased">
-        <div className="flex min-h-screen">
-          <AppSidebar />
-          <main className="admin-main min-w-0 flex-1 overflow-auto p-6 lg:p-10">
-            {children}
-          </main>
-        </div>
-      </body>
+      <body className="min-h-screen text-slate-800 antialiased">{children}</body>
     </html>
   );
 }

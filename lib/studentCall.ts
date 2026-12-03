@@ -1,32 +1,40 @@
 import { NextResponse } from "next/server";
+import type { PoolClient } from "pg";
 import { pool } from "@/lib/db";
 
 /** Таймаут на SQL студента (см. README, «Вызов проверки и таймаут»). */
 export const STUDENT_STATEMENT_TIMEOUT = process.env.STUDENT_STATEMENT_TIMEOUT ?? "5s";
 
+type Timed<R> = { result: R; poolMs: number; dbMs: number };
 type CallResult<T> = { rows: T[]; poolMs: number; dbMs: number };
 
 /**
- * Вызов функции БД для студенческого API: отдельное подключение из пула,
- * BEGIN; SET LOCAL statement_timeout; запрос; COMMIT.
- * Возвращает строки и время: ожидание подключения из пула и работа в БД.
+ * Транзакция для студенческого API: отдельное подключение из пула,
+ * BEGIN; SET LOCAL statement_timeout; запросы из fn; COMMIT (при ошибке — ROLLBACK).
+ * Возвращает результат fn и время: ожидание подключения из пула и работа в БД.
  */
-export async function callInTransaction<T>(sql: string, params: unknown[]): Promise<CallResult<T>> {
+export async function runInTransaction<R>(fn: (client: PoolClient) => Promise<R>): Promise<Timed<R>> {
   const t0 = performance.now();
   const client = await pool.connect();
   const t1 = performance.now();
   try {
     await client.query("BEGIN");
     await client.query(`SET LOCAL statement_timeout = '${STUDENT_STATEMENT_TIMEOUT.replace(/'/g, "")}'`);
-    const { rows } = await client.query(sql, params);
+    const result = await fn(client);
     await client.query("COMMIT");
-    return { rows: rows as T[], poolMs: t1 - t0, dbMs: performance.now() - t1 };
+    return { result, poolMs: t1 - t0, dbMs: performance.now() - t1 };
   } catch (e) {
     await client.query("ROLLBACK").catch(() => {});
     throw e;
   } finally {
     client.release();
   }
+}
+
+/** Один запрос в транзакции (вызов generate_task / check_task). */
+export async function callInTransaction<T>(sql: string, params: unknown[]): Promise<CallResult<T>> {
+  const { result, poolMs, dbMs } = await runInTransaction(async (c) => (await c.query(sql, params)).rows as T[]);
+  return { rows: result, poolMs, dbMs };
 }
 
 /** Заголовок Server-Timing: нагрузочный тест отделяет ожидание пула от работы БД. */

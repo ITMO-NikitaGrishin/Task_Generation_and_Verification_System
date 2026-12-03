@@ -64,6 +64,13 @@ export function AppSidebar() {
       </nav>
 
       <div className="mt-auto border-t border-slate-100 p-4">
+        <Link
+          href="/student"
+          className="mb-3 block rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50/60 hover:text-emerald-900"
+        >
+          Страница студента →
+          <span className="mt-0.5 block text-[11px] font-normal text-slate-500">Пример работы сайта с API</span>
+        </Link>
         <p className="text-[10px] leading-relaxed text-slate-400">
           Next.js 14 · Tailwind · node-postgres
         </p>
