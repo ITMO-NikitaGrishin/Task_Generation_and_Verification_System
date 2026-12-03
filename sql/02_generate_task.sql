@@ -182,9 +182,13 @@ BEGIN
     VALUES (v_user_id, p_template_id, v_generated, v_task_body, v_solution, v_check_sql, v_setup_sql)
     ON CONFLICT (student_id, template_id) DO NOTHING;
 
-    -- 10. Возвращаем
-    task_body    := v_task_body;
-    task_variant := v_generated;
-    RETURN NEXT;
+    -- 10. Возвращаем сохранённый вариант, а не только что сгенерированный.
+    --     При одновременных вызовах (двойное нажатие) вставку делает только первый,
+    --     остальные ждут его COMMIT и попадают в DO NOTHING — их вариант не сохранён.
+    --     Этот SELECT — новый оператор, в READ COMMITTED он видит вариант первого вызова.
+    RETURN QUERY
+    SELECT body, variant
+    FROM student_task_variants
+    WHERE student_id = v_user_id AND template_id = p_template_id;
 END;
 $$ LANGUAGE plpgsql;

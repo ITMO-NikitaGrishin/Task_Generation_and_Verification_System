@@ -141,13 +141,19 @@ BEGIN
         RAISE EXCEPTION 'Студент с ису = % не найден', p_student_isu;
     END IF;
 
-    -- 1. Проверяем что задание сгенерировано, получаем solution, is_passed, task_type
+    -- 1. Проверяем что задание сгенерировано, получаем solution, is_passed, task_type.
+    --    FOR UPDATE: проверки одного студента по одному заданию идут по очереди
+    --    (двойное нажатие, несколько вкладок). Иначе обе считают одинаковый номер попытки,
+    --    и вторая падает на uq_student_attempt. Блокируется только строка этого варианта —
+    --    другие студенты и задания не ждут. Вторая проверка увидит уже обновлённые
+    --    is_passed и попытки первой.
     SELECT stv.solution, stv.is_passed, tt.task_type, NULLIF(btrim(stv.check_sql), ''),
            NULLIF(btrim(stv.setup_sql), '')
     INTO v_solution, v_is_passed, v_task_type, v_check_sql, v_setup_sql
     FROM student_task_variants stv
     JOIN task_templates tt ON tt.id = stv.template_id
-    WHERE stv.student_id = v_user_id AND stv.template_id = p_template_id;
+    WHERE stv.student_id = v_user_id AND stv.template_id = p_template_id
+    FOR UPDATE OF stv;
 
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Задание не найдено для студента isu = % и шаблона id = %', p_student_isu, p_template_id;
