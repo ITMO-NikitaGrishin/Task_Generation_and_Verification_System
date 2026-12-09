@@ -60,7 +60,7 @@ NIR/
 |------------|----------|
 | `DATABASE_URL` | Строка подключения PostgreSQL, например `postgresql://user:pass@host:5432/dbname` |
 
-Файл **`.env.local`** в корне проекта (шаблон задаётся локально). Next.js подхватывает его при `dev` / `build`.
+Файл **`.env.local`** в корне проекта (образец — `.env.example`). Next.js подхватывает его при `dev` / `build`.
 
 ---
 
@@ -211,7 +211,8 @@ CREATE TABLE student_task_attempts (
 ```bash
 cd NIR
 npm install
-# задать DATABASE_URL в .env.local
+# скопировать .env.example в .env.local и задать DATABASE_URL
+npm run setup-db # создать базу и выполнить sql/01…04
 npm run dev      # http://localhost:3000
 npm run build
 npm run start    # production после build
